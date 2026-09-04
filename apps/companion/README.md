@@ -13,8 +13,11 @@ voice narration, other travellers' 체험담) plus a live pathfinder for shoppin
 food, wayfinding and local customs. It attacks the space MyRealTrip's
 custom-travel product vacated. See
 [docs/supplier-analysis/synthesis.md §F](../../docs/supplier-analysis/synthesis.md).
-The model/engine seams for it (POI content, `DocentNote`, a `LocalGuide` layer)
-are documented there — not built yet.
+The content layer for it is **scaffolded** — `backend/content/`
+(`PointOfInterest` / `DocentNote` / `LocalGuide`), served at `/content/*`,
+with mock Istanbul content. `/journeys/propose` items now carry
+`docent_poi_ref`; a client fetches `GET /content/docent/{poi_ref}`. Real POI
+ingestion / curation / TTS is the next content phase.
 
 ## What's in this directory
 

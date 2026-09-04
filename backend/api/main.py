@@ -10,6 +10,7 @@ from backend.api.routers import (
     auth,
     bookings,
     business,
+    content,
     flights,
     health,
     journeys,
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(flights.router)
     app.include_router(journeys.router)
     app.include_router(bookings.router)
+    app.include_router(content.router)
     app.include_router(admin.router)
     app.include_router(business.router)
 

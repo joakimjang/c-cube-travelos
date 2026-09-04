@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
+from backend.content.service import ContentService
 from backend.search.service import SearchService
 from backend.travellers.dna import TravellerProfile
 from integrations.base.models import Product, ProductType, SearchRequest
@@ -29,6 +30,8 @@ class JourneyItem:
     date: date | None
     product: Product
     rationale: str
+    #: C-Cube PointOfInterest ref for the docent layer, if this stop has one
+    docent_poi_ref: str | None = None
 
 
 @dataclass
@@ -83,6 +86,7 @@ class JourneyProposal:
                         {"day": d.day, "title": d.title, "blocks": d.blocks}
                         for d in it.product.itinerary
                     ],
+                    "docent_poi_ref": it.docent_poi_ref,
                 }
                 for it in self.items
             ],
@@ -90,8 +94,9 @@ class JourneyProposal:
 
 
 class JourneyEngine:
-    def __init__(self, search: SearchService) -> None:
+    def __init__(self, search: SearchService, content: ContentService | None = None) -> None:
         self._search = search
+        self._content = content
 
     def build_search_request(
         self, profile: TravellerProfile, *, destination: str, start_date: date | None,
@@ -135,7 +140,13 @@ class JourneyEngine:
             )
 
         per_day = 2
-        for idx, product in enumerate(ranked[: duration_days * per_day]):
+        picked = ranked[: duration_days * per_day]
+        hooks = (
+            await self._content.docent_hooks_for_products([p.id for p in picked])
+            if self._content is not None
+            else {}
+        )
+        for idx, product in enumerate(picked):
             day = idx // per_day + 1
             day_date = (start_date + timedelta(days=day - 1)) if start_date else None
             proposal.items.append(
@@ -144,6 +155,7 @@ class JourneyEngine:
                     date=day_date,
                     product=product,
                     rationale=self._explain(product, profile),
+                    docent_poi_ref=hooks.get(product.id),
                 )
             )
             if product.selling_price:

@@ -302,20 +302,23 @@ If this crosses the *better than a good private guide* line, the addressable
 market steps up (people who would never hire a guide, and destinations where
 good guides don't exist), not just C-Cube's share of it.
 
-### What that implies for the model / engine (design input — not built)
+### What that implies for the model / engine
 
-| Need | Where it lands |
-|------|----------------|
-| POI-level content (script per stop/object, not per product) | new `PointOfInterest` + `DocentNote` entities; `Product.route[].poi_ref` |
-| audio narration | `DocentNote.audio_url` (generated TTS or recorded); per-locale |
-| photos tied to a viewpoint | `DocentNote.media` with `vantage` (where to stand) |
-| "체험담" — traveller accounts, curated | review **excerpts** attached to POIs, not just a product rating (extends `ReviewSummary`) |
-| shopping / food / etiquette / wayfinding | a `LocalGuide` layer keyed by `(city, topic)` — separate from supplier products |
-| runs live, position-aware | AI engine gets a "you are here / you have seen X" context object; still **never invents facts** (spec §12) — docent content is sourced/attributed |
-| offline-capable | content bundle per journey (audio + text + maps) cached on device |
+| Need | Where it lands | State |
+|------|----------------|-------|
+| POI-level content (script per stop/object, not per product) | `PointOfInterest` + `DocentNote` (`backend/content/`); `Product.route[].poi_ref` | ✅ scaffolded (migration `0003`, `/content/*`, mock Istanbul content) |
+| audio narration | `DocentNote.audio_url` (TTS / recorded), per-locale | ✅ field present; `audio_url=None` until generation phase |
+| photos tied to a viewpoint | `DocentMedia.vantage` (where to stand) | ✅ scaffolded |
+| "체험담" — traveller accounts, curated | `DocentNote.review_excerpts` (short, attributed, on-topic) | ✅ scaffolded |
+| shopping / food / etiquette / wayfinding / customs | `LocalGuide` keyed by `(city, topic)` | ✅ scaffolded (`/content/cities/{city}/guide/{topic}`) |
+| every claim attributed — never invented (spec §12) | `Attribution` on `DocentNote.sources` / `GuideEntry.sources` | ✅ enforced in the model + tests |
+| journey card links to its docent | `JourneyItem.docent_poi_ref` in `/journeys/propose` | ✅ wired (`JourneyEngine` + `ContentService`) |
+| runs live, position-aware | AI engine gets a "you are here / seen X" context object | ⏳ later |
+| offline-capable | per-journey content bundle (audio + text + maps) cached on device | ⏳ later |
 
-The foundation already carries the seams: `Product` structure (A1 — route,
-pickup, itinerary blocks), the AI engine that never invents facts (spec §12),
-the `CONSIDER` block in the proposal, and the Today timeline built from real
-pickup + itinerary data. The docent / 길라잡이 layer is **additive content**,
-not a rewrite.
+The foundation carries the seams: `Product` structure (A1 — route, pickup,
+itinerary blocks), the AI engine that never invents facts (spec §12), the
+`CONSIDER` block in the proposal, the Today timeline from real pickup +
+itinerary data, and now the `backend/content/` layer. The docent / 길라잡이
+work is **additive content + sourcing**, not a rewrite — what's left is real
+POI ingestion, curation, TTS, and the live position-aware context.

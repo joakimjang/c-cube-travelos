@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.ai.journey_engine import JourneyEngine
 from backend.booking.service import BookingService
+from backend.content.service import ContentService
 from backend.flights.service import FlightSearchService
 from backend.pricing.service import PricingService
 from backend.search.service import SearchService
@@ -32,8 +33,15 @@ def flight_service(registry: SupplierRegistry = Depends(registry_dep)) -> Flight
     return FlightSearchService(registry)
 
 
-def journey_engine(search: SearchService = Depends(search_service)) -> JourneyEngine:
-    return JourneyEngine(search)
+def content_service(session: AsyncSession = Depends(get_session)) -> ContentService:
+    return ContentService(session=session)
+
+
+def journey_engine(
+    search: SearchService = Depends(search_service),
+    content: ContentService = Depends(content_service),
+) -> JourneyEngine:
+    return JourneyEngine(search, content)
 
 
 async def booking_service(

@@ -8,6 +8,7 @@ these are storage. A mapper converts between them where needed.
 from database.models.base import Base
 from database.models.booking import Booking, BookingEvent, BookingItem, BookingPassenger
 from database.models.business import Company, Proposal, Quote, QuoteItem, TravelRequest
+from database.models.content import DocentNoteRecord, LocalGuideRecord, PointOfInterestRecord
 from database.models.idempotency import IdempotencyKey
 from database.models.observability import ApiLog
 from database.models.product import ProductRecord
@@ -22,7 +23,10 @@ __all__ = [
     "BookingItem",
     "BookingPassenger",
     "Company",
+    "DocentNoteRecord",
     "IdempotencyKey",
+    "LocalGuideRecord",
+    "PointOfInterestRecord",
     "ProductRecord",
     "Proposal",
     "Quote",

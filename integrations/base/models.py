@@ -113,6 +113,8 @@ class RouteStop(BaseModel):
     name: str
     geo_path: list[str] = Field(default_factory=list, description='["Europe","Turkey","Nevsehir"]')
     role: Literal["start", "stop", "end"] = "stop"
+    #: links to a C-Cube PointOfInterest for the docent layer (backend/content)
+    poi_ref: str | None = None
 
 
 class Pickup(BaseModel):

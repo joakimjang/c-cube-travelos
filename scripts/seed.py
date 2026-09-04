@@ -71,8 +71,13 @@ async def _seed() -> None:
                         role=role.value,
                     )
                 )
+
+        from backend.content.service import ContentService
+
+        content_counts = await ContentService(session=s).seed()
+
         await s.commit()
-    print("seed complete")
+    print(f"seed complete — content: {content_counts}")
 
 
 if __name__ == "__main__":

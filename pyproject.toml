@@ -69,6 +69,9 @@ known-first-party = ["backend", "integrations", "database", "scripts", "tests"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 "database/migrations/versions/*" = ["E501"]
+# content fixtures + their tests carry real Turkish / place names (dotless ı etc.)
+"backend/content/fixtures.py" = ["RUF001"]
+"tests/integration/test_content.py" = ["RUF001"]
 
 [tool.mypy]
 python_version = "3.11"
