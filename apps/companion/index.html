@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>C-Cube Journey Companion</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --paper:#ffffff; --wash:#f4f0ec; --line:#e4ded7;
+    --red:#e5401e; --pink:#fbe4df; --muted:#9b938b; --ok:#1a1a1a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none!important;}
+  html,body{margin:0;padding:0;background:#cfcac4;}
+  body{font:15px/1.55 -apple-system,"Segoe UI",Roboto,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink);}
+  a{color:inherit;}
+
+  /* device frame */
+  #device{max-width:412px;margin:0 auto;min-height:100vh;background:var(--paper);
+    display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.15);}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;
+    padding:6px 16px;font-size:12px;color:var(--ink);background:var(--paper);}
+  .statusbar .sig{letter-spacing:2px;}
+  .apphead{display:flex;align-items:stretch;border-bottom:1px solid var(--ink);}
+  .apphead .brand{flex:1;display:flex;align-items:center;gap:8px;padding:14px 16px;font-weight:800;}
+  .apphead .brand i{width:14px;height:14px;background:var(--red);display:block;}
+  .apphead .brand small{font-weight:600;color:var(--muted);letter-spacing:.14em;font-size:10px;text-transform:uppercase;}
+  .apphead .sos{background:var(--red);color:#fff;font-weight:800;font-size:11px;letter-spacing:.1em;
+    display:flex;align-items:center;padding:0 18px;border:0;}
+
+  main{flex:1;overflow-y:auto;}
+  .screen{display:none;padding:22px 20px 30px;animation:fade .25s ease;}
+  .screen.on{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .kicker{color:var(--red);font-weight:800;font-size:11px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:10px;}
+  h1{font-size:30px;line-height:1.15;font-weight:800;margin:0 0 10px;letter-spacing:-.01em;}
+  h1.sm{font-size:24px;}
+  .sub{color:var(--muted);margin:0 0 22px;font-size:14px;}
+  .rule{height:1px;background:var(--ink);margin:0 0 4px;}
+
+  /* selectable list rows */
+  .rows{border-top:2px solid var(--ink);margin:16px 0 20px;}
+  .row{display:flex;align-items:center;gap:14px;padding:16px 12px;border-bottom:1px solid var(--line);
+    background:var(--wash);cursor:pointer;transition:background .12s,color .12s;}
+  .row .n{font-size:11px;color:var(--muted);width:16px;flex:none;}
+  .row .label{flex:1;font-weight:700;}
+  .row .tag{font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;}
+  .row.sel{background:var(--ink);color:#fff;}
+  .row.sel .tag{color:var(--red);}
+  .row.sel .n{color:#fff;}
+  .row.rank::after{content:attr(data-rank);margin-left:8px;font-size:11px;color:var(--red);font-weight:800;}
+
+  input.text{width:100%;border:0;border-bottom:2px solid var(--ink);padding:12px 2px;font:inherit;
+    font-weight:700;background:transparent;outline:none;}
+  input.text::placeholder{color:var(--muted);font-weight:600;}
+  .hintline{font-size:12px;color:var(--muted);margin-top:8px;}
+
+  .cta{width:100%;border:0;background:var(--red);color:#fff;font:inherit;font-weight:800;
+    padding:18px 20px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;margin-top:8px;}
+  .cta.dark{background:var(--ink);}
+  .cta.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink);}
+  .cta[disabled]{opacity:.45;cursor:default;}
+  .cta .ar{font-weight:400;}
+
+  /* landing */
+  .hero{margin:0 -20px 0;height:250px;background:
+      radial-gradient(120% 80% at 30% 20%, rgba(255,255,255,.22), transparent 60%),
+      radial-gradient(90% 70% at 80% 90%, rgba(0,0,0,.45), transparent 55%),
+      repeating-linear-gradient(115deg, #8f8880 0 14px, #a49c93 14px 30px, #79726a 30px 46px);
+    filter:grayscale(1) contrast(1.05);}
+  .stats{display:flex;gap:6px;border-top:1px solid var(--ink);margin-top:22px;padding-top:14px;}
+  .stats div{flex:1;}
+  .stats b{display:block;font-size:20px;font-weight:800;}
+  .stats span{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+
+  /* dna */
+  .dna{border-top:2px solid var(--ink);margin:6px 0 16px;}
+  .dna .d{display:grid;grid-template-columns:96px 1fr 34px;gap:0 10px;align-items:center;
+    padding:9px 0;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.08em;text-transform:uppercase;}
+  .dna .d.dim{color:var(--muted);}
+  .dna .bar{height:9px;background:#eae4dd;}
+  .dna .bar i{display:block;height:100%;background:var(--red);}
+  .dna .d.dim .bar i{background:#c9c2ba;}
+  .dna .v{text-align:right;font-weight:800;font-size:13px;letter-spacing:0;}
+  .traits{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);margin-bottom:22px;}
+  .traits div{padding:12px 12px;border-right:1px solid var(--line);}
+  .traits div:last-child{border-right:0;}
+  .traits .k{font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+  .traits .b{font-weight:800;margin-top:2px;}
+  .traits .n{font-size:11px;color:var(--muted);}
+
+  /* itinerary / segments */
+  .seg{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);}
+  .seg .n{font-size:11px;color:var(--muted);width:20px;flex:none;padding-top:3px;}
+  .seg .body{flex:1;}
+  .seg .t{font-weight:800;font-size:16px;}
+  .seg .m{font-size:12px;color:var(--muted);margin-top:2px;}
+  .seg .r{font-weight:800;color:var(--red);font-size:12px;white-space:nowrap;}
+  .block{border:1px solid var(--line);padding:14px;margin:16px 0;}
+  .block.warn{border-color:var(--red);}
+  .block .h{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+  .block.warn .h{color:var(--red);}
+  .block .h .dot{display:inline-block;width:16px;height:16px;background:var(--red);color:#fff;text-align:center;
+    line-height:16px;font-weight:800;margin-right:6px;}
+  .totrow{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);
+    padding-top:12px;margin:18px 0 12px;}
+  .totrow .k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  .totrow .v{font-size:22px;font-weight:800;}
+
+  /* booking list */
+  .bk{border-bottom:1px solid var(--line);padding:14px 0;display:flex;justify-content:space-between;gap:12px;}
+  .bk .t{font-weight:800;}
+  .bk .m{font-size:12px;color:var(--muted);margin-top:2px;}
+  .bk .p{font-weight:800;white-space:nowrap;}
+  .bk.pending .p{color:var(--muted);}
+  .bk.ok{background:var(--pink);margin:0 -6px;padding:14px 6px;}
+  .note{background:var(--wash);padding:14px;font-size:12px;color:var(--muted);margin:16px 0;}
+
+  /* journey-review item cards (supplier-analysis C1) */
+  .jcard{border:1px solid var(--line);margin-top:12px;}
+  .jcard .hd{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;background:var(--wash);}
+  .jcard .hd .t{font-weight:800;font-size:14px;}
+  .jcard .hd .day{font-size:10px;letter-spacing:.1em;color:var(--muted);}
+  .jcard .meta{padding:0 14px 12px;font-size:12px;color:var(--muted);}
+  .jbadges{display:flex;flex-wrap:wrap;gap:5px;padding:0 14px 12px;}
+  .jb{font-size:10px;font-weight:800;letter-spacing:.02em;padding:3px 7px;border:1px solid var(--line);}
+  .jb.free{color:#1f7a3d;border-color:#1f7a3d;}
+  .jb.instant{color:var(--red);border-color:var(--red);}
+  .jb.priv{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .jb.star{border-color:transparent;color:var(--ink);padding-left:0;}
+  .jcard .exp{border-top:1px solid var(--line);padding:0 14px;max-height:0;overflow:hidden;transition:max-height .2s;}
+  .jcard.open .exp{max-height:400px;padding:10px 14px;}
+  .jcard .exp b{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .jcard .exp .blk{font-size:12px;margin:3px 0 8px;}
+  .jcard .togg{width:100%;border:0;border-top:1px solid var(--line);background:var(--paper);
+    font:inherit;font-size:12px;color:var(--muted);padding:8px;cursor:pointer;}
+
+  /* processing */
+  .prog{height:8px;background:#eae4dd;margin:8px 0 22px;overflow:hidden;}
+  .prog i{display:block;height:100%;background:var(--red);width:8%;transition:width .5s ease;}
+  .steps li{list-style:none;padding:12px 0;border-bottom:1px solid var(--line);color:var(--muted);
+    display:flex;justify-content:space-between;font-weight:700;}
+  .steps li.done{color:var(--ink);}
+  .steps li.active{color:var(--red);}
+
+  /* booked / today */
+  .today-hd{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:6px;}
+  .tl{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);}
+  .tl .time{font-size:12px;color:var(--muted);width:44px;flex:none;}
+  .tl.now .time{color:var(--red);font-weight:800;}
+  .tl .ti{flex:1;font-weight:700;}
+  .tl .pill{font-size:10px;letter-spacing:.06em;padding:2px 6px;background:var(--red);color:#fff;font-weight:800;height:fit-content;}
+  .tl .pill.mut{background:#eae4dd;color:var(--muted);}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);margin:18px 0;}
+  .grid3 div{padding:12px;border-right:1px solid var(--line);}
+  .grid3 div:last-child{border-right:0;}
+  .grid3 .k{font-weight:800;font-size:12px;}
+  .grid3 .s{font-size:11px;color:var(--muted);}
+
+  .tabbar{display:flex;border-top:1px solid var(--ink);}
+  .tabbar button{flex:1;background:var(--paper);border:0;padding:10px 4px;font:inherit;cursor:pointer;text-align:left;padding-left:14px;}
+  .tabbar button.on{background:var(--ink);color:#fff;}
+  .tabbar .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;display:block;}
+  .tabbar .s{font-size:10px;color:var(--muted);}
+  .tabbar button.on .s{color:#bbb;}
+
+  .err{color:var(--red);font-size:12px;margin-top:12px;white-space:pre-wrap;}
+  .back{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:0;float:right;}
+  .devtag{position:fixed;top:6px;left:6px;font-size:10px;background:#1a1a1a;color:#fff;padding:3px 7px;
+    letter-spacing:.06em;z-index:9;opacity:.6;}
+</style>
+</head>
+<body>
+<div class="devtag">DEV SCAFFOLD · Companion V1 → TravelOS backend</div>
+<div id="device">
+  <div class="statusbar"><span>09:24</span><span class="sig">LTE&nbsp;&nbsp;•ıl&nbsp;&nbsp;▐▉</span></div>
+  <div class="apphead">
+    <div class="brand"><i></i><span>C-CUBE</span><small id="scr-name">LANDING</small></div>
+    <button class="sos" onclick="alert('SOS — 데모 스캐폴드에서는 비활성화되어 있습니다.')">SOS</button>
+  </div>
+  <main id="main"></main>
+  <div class="tabbar" id="tabbar" hidden>
+    <button data-go="booked" class="on"><span class="k">Home</span><span class="s">홈</span></button>
+    <button data-go="journey"><span class="k">Journey</span><span class="s">내 여행</span></button>
+    <button data-go="today"><span class="k">Today</span><span class="s">오늘</span></button>
+    <button onclick="alert('AI 도움 — 추후 시나리오')"><span class="k">AI</span><span class="s">도움</span></button>
+  </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// C-Cube Journey Companion V1 — reproduced from the design canvas, wired to
+// the C-Cube TravelOS API on the same origin. Developer scaffold only.
+// ---------------------------------------------------------------------------
+const S = {
+  destination:"Istanbul", country:"TR",
+  companions:"couple", travellers:2,
+  startDate:null, flexible:false,
+  days:10,
+  interests:["culture","history","food","relaxation"],
+  proposal:null, dna:null, priced:[], bookings:[],
+};
+const INTEREST_MAP = [
+  ["문화","culture","CULTURE"],["역사","history","HISTORY"],["음식","food","FOOD"],
+  ["자연","nature","NATURE"],["모험","adventure","ADVENTURE"],["액티비티","activity","ACTIVITY"],
+  ["휴식","relaxation","RELAXATION"],["쇼핑","shopping","SHOPPING"],["사진","art","PHOTOGRAPHY"],
+  ["아이와 함께","family","FOR KIDS"],["부모님과 함께","wellness","FOR SENIORS"],
+];
+const COMPANIONS = [["혼자","solo","SOLO",1],["커플","couple","COUPLE",2],["가족","family","FAMILY",4],
+  ["친구","friends","FRIENDS",3],["단체","group","GROUP",8]];
+const PACE_BY_COMP = {solo:["Packed","하루 여러 곳","High","하루 8km+","Standard","가성비"],
+  couple:["Balanced","하루 두세 곳","Mid","하루 4km","High","조용한 숙소 우선"],
+  family:["Slow","하루 한 곳, 천천히","Low","하루 2km 이하","High","편의 우선"],
+  friends:["Balanced","밀도 있게","High","많이 걸어요","Standard","위치 우선"],
+  group:["Slow","단체 이동","Low","도보 최소","Standard","단체 수용"]};
+
+const main = document.getElementById("main");
+const tabbar = document.getElementById("tabbar");
+const setName = (n) => document.getElementById("scr-name").textContent = n;
+
+function screen(html, name){
+  setName(name || "");
+  main.innerHTML = `<section class="screen on">${html}</section>`;
+  main.scrollTop = 0;
+}
+function fmtUSD(n){ return "$" + Number(n).toLocaleString(undefined,{maximumFractionDigits:0}); }
+function futureDate(offset){
+  const d = new Date(); d.setDate(d.getDate()+offset);
+  if(d.getDay()===1) d.setDate(d.getDate()+1);
+  return d;
+}
+function iso(d){ return d.toISOString().slice(0,10); }
+function ymd(d){ return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`; }
+
+async function api(method, path, body, headers){
+  const r = await fetch(path, {method,
+    headers:{"Content-Type":"application/json", ...(headers||{})},
+    body: body===undefined ? undefined : JSON.stringify(body)});
+  const txt = await r.text();
+  let j; try{ j = JSON.parse(txt); }catch{ j = txt; }
+  if(!r.ok && r.status!==201){ const e = new Error("HTTP "+r.status); e.payload = j; throw e; }
+  return j;
+}
+
+// ---- screens --------------------------------------------------------------
+const V = {};
+
+V.landing = () => { tabbar.hidden = true; screen(`
+  <div class="hero"></div>
+  <div class="kicker" style="margin-top:22px">Your journey, made for you</div>
+  <h1>어떤 여행을<br/>꿈꾸고 계세요?</h1>
+  <p class="sub">몇 가지만 알려주시면 C-Cube가 당신에게 맞는 여행을 처음부터 끝까지 함께 만들어 드릴게요.</p>
+  <button class="cta" onclick="V.q1()">내 여행 만들기 <span class="ar">→</span></button>
+  <button class="cta ghost" style="margin-top:10px" onclick="V.q1()">예약 가능한 여행지 둘러보기 <span class="ar" style="font-weight:600;color:var(--muted)">TRAVELSHOP</span></button>
+  <div class="stats">
+    <div><b>10,000+</b><span>Journeys</span></div>
+    <div><b>2,500+</b><span>Experiences</span></div>
+    <div><b>160+</b><span>Cities</span></div>
+  </div>`, "LANDING");
+};
+
+V.q1 = () => { screen(`
+  <div class="kicker">Q1 / 5 <button class="back" onclick="V.landing()">← 이전</button></div>
+  <h1 class="sm">어디로 여행하고 싶으세요?</h1>
+  <p class="sub">가고 싶은 도시나 지역을 적어주세요. 나라 코드도 알려주시면 더 정확해요.</p>
+  <label class="hintline">DESTINATION</label>
+  <input class="text" id="dest" value="${S.destination}" placeholder="예: Istanbul" />
+  <label class="hintline" style="margin-top:18px">COUNTRY (ISO)</label>
+  <input class="text" id="ctry" value="${S.country}" placeholder="예: TR" />
+  <div class="rows" style="margin-top:24px">
+    ${["Istanbul·TR","Cappadocia·TR","Antalya·TR","Seoul·KR","Rome·IT"].map((x,i)=>{
+      const [c,cc]=x.split("·");
+      return `<div class="row" onclick="document.getElementById('dest').value='${c}';document.getElementById('ctry').value='${cc}'">
+        <span class="n">${String(i+1).padStart(2,"0")}</span><span class="label">${c}</span><span class="tag">${cc}</span></div>`;
+    }).join("")}
+  </div>
+  <button class="cta" onclick="
+    S.destination=document.getElementById('dest').value.trim();
+    S.country=document.getElementById('ctry').value.trim();
+    V.q2()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+};
+
+V.q2 = () => { screen(`
+  <div class="kicker">Q2 / 5 <button class="back" onclick="V.q1()">← 이전</button></div>
+  <h1 class="sm">누구와 함께 가세요?</h1>
+  <p class="sub">동행에 따라 하루의 밀도를 다르게 짜요.</p>
+  <div class="rows">
+    ${COMPANIONS.map(([ko,id,tag,n])=>`
+      <div class="row ${S.companions===id?'sel':''}" onclick="S.companions='${id}';S.travellers=${n};V.q2()">
+        <span class="label">${ko}</span><span class="tag">${tag}</span></div>`).join("")}
+  </div>
+  <button class="cta dark" onclick="V.q3()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+};
+
+V.q3 = () => {
+  const opts = [futureDate(30), futureDate(58), futureDate(96)];
+  screen(`
+  <div class="kicker">Q3 / 5 <button class="back" onclick="V.q2()">← 이전</button></div>
+  <h1 class="sm">언제 떠나세요?</h1>
+  <p class="sub">벌룬 투어는 가을이 가장 안정적이에요.</p>
+  <div class="rows">
+    ${opts.map((d,i)=>`
+      <div class="row ${(!S.flexible && S.startDate===iso(d))?'sel':''}" onclick="S.startDate='${iso(d)}';S.flexible=false;V.q3()">
+        <span class="label">${ymd(d)} 출발</span><span class="tag">${["OCT","NOV","DEC"][i]||"·"}</span></div>`).join("")}
+    <div class="row ${S.flexible?'sel':''}" onclick="S.flexible=true;S.startDate='${iso(opts[0])}';V.q3()">
+      <span class="label">아직 유동적이에요</span><span class="tag">FLEXIBLE</span></div>
+  </div>
+  <button class="cta dark" ${(!S.startDate&&!S.flexible)?'disabled':''} onclick="V.q4()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+};
+
+V.q4 = () => { screen(`
+  <div class="kicker">Q4 / 5 <button class="back" onclick="V.q3()">← 이전</button></div>
+  <h1 class="sm">얼마나 오래 여행하세요?</h1>
+  <p class="sub">이동 시간을 빼고 실제로 머무는 날이에요.</p>
+  <div class="rows">
+    ${[7,8,10,14].map(n=>`
+      <div class="row ${S.days===n?'sel':''}" onclick="S.days=${n};V.q4()">
+        <span class="label">${n}일</span><span class="tag">${n}D</span></div>`).join("")}
+  </div>
+  <button class="cta dark" onclick="V.q5()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+};
+
+V.q5 = () => {
+  const order = S.interests;
+  screen(`
+  <div class="kicker">Q5 / 5 <button class="back" onclick="V.q4()">← 이전</button></div>
+  <h1 class="sm">무엇이 가장 중요하세요?</h1>
+  <p class="sub">여러 개 골라주세요. 고른 순서도 참고해요.</p>
+  <div class="rows">
+    ${INTEREST_MAP.map(([ko,id,tag])=>{
+      const r = order.indexOf(id);
+      return `<div class="row ${r>=0?'sel rank':''}" ${r>=0?`data-rank="#${r+1}"`:''} onclick="V._toggle('${id}')">
+        <span class="label">${ko}</span><span class="tag">${tag}</span></div>`;
+    }).join("")}
+  </div>
+  <button class="cta" ${order.length?'':'disabled'} onclick="V.propose()">
+    ${order.length}개 선택 · 여행 만들기 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+};
+V._toggle = (id) => {
+  const i = S.interests.indexOf(id);
+  if(i>=0) S.interests.splice(i,1); else S.interests.push(id);
+  V.q5();
+};
+
+V.propose = async () => {
+  screen(`<div class="kicker">AI</div><h1 class="sm">Traveller DNA 분석 중…</h1>
+    <p class="sub">답해주신 내용을 여행 성향으로 읽고, 공급사 상품과 맞춰보고 있어요.</p>
+    <div class="prog"><i style="width:60%"></i></div>`, "AI ENGINE");
+  try{
+    const body = {
+      destination:S.destination, country:S.country||null,
+      start_date:S.flexible?null:S.startDate, duration_days:S.days,
+      interests:S.interests, budget_total:2000, budget_currency:"USD",
+    };
+    const res = await api("POST","/journeys/propose",body);
+    S.dna = res.traveller_dna; S.proposal = res.proposal;
+    V.dna();
+  }catch(e){
+    screen(`<div class="kicker">AI</div><h1 class="sm">문제가 생겼어요</h1>
+      <div class="err">${JSON.stringify(e.payload||e.message,null,2)}</div>
+      <button class="cta" style="margin-top:16px" onclick="V.q5()">다시 시도 <span class="ar">→</span></button>`,"AI ENGINE");
+  }
+};
+
+V.dna = () => {
+  const entries = Object.entries(S.dna).sort((a,b)=>b[1]-a[1]);
+  const top = entries[0] ? entries[0][1] : 90;
+  const [pace,paceN,walk,walkN,comf,comfN] = PACE_BY_COMP[S.companions] || PACE_BY_COMP.couple;
+  screen(`
+  <div class="kicker">당신의 여행 성향</div>
+  <h1 class="sm">당신의 여행 성향</h1>
+  <p class="sub">답해주신 내용을 이렇게 읽었어요. 언제든 다시 바꿀 수 있어요.</p>
+  <div class="dna">
+    ${entries.map(([k,v],i)=>`
+      <div class="d ${v<50?'dim':''}">
+        <span>${k}</span><span class="bar"><i style="width:${v}%"></i></span><span class="v">${v}</span>
+      </div>`).join("")}
+  </div>
+  <div class="traits">
+    <div><div class="k">Travel pace</div><div class="b">${pace}</div><div class="n">${paceN}</div></div>
+    <div><div class="k">Walking</div><div class="b">${walk}</div><div class="n">${walkN}</div></div>
+    <div><div class="k">Comfort</div><div class="b">${comf}</div><div class="n">${comfN}</div></div>
+  </div>
+  <p style="font-weight:800;margin:0 0 12px">이게 당신의 여행 스타일인가요?</p>
+  <button class="cta" onclick="V.journey()">맞아요, 여행 만들어주세요 <span class="ar">→</span></button>
+  <button class="cta ghost" style="margin-top:10px" onclick="V.q5()">수정하기</button>`, "TRAVELLER DNA");
+};
+
+function bookableItems(){
+  // items C-Cube can actually book end-to-end in the foundation = travelshop
+  return (S.proposal.items||[]).filter(it => it.source === "travelshop");
+}
+
+V.journey = () => {
+  const p = S.proposal;
+  const entries = S.dna ? Object.entries(S.dna).sort((a,b)=>b[1]-a[1]) : [];
+  const match = entries[0] ? entries[0][1] : 92;
+  const byDay = {};
+  (p.items||[]).forEach(it => { (byDay[it.day] = byDay[it.day]||[]).push(it); });
+  const dest = (S.destination||"YOUR").toUpperCase();
+  screen(`
+  <div class="kicker">AI Journey Proposal · V1</div>
+  <h1 class="sm">YOUR ${dest}<br/>JOURNEY</h1>
+  <p style="margin:0 0 16px"><b>${p.duration_days} Days</b>
+    &nbsp;&nbsp;<span style="color:var(--red);font-weight:800">${match}% MATCH</span></p>
+  <div class="rule"></div>
+  ${Object.keys(byDay).sort((a,b)=>a-b).map(day=>{
+    const items = byDay[day];
+    return `<div class="seg">
+      <span class="n">${String(day).padStart(2,"0")}</span>
+      <div class="body">
+        <div class="t">Day ${day}</div>
+        <div class="m">${items.map(i=>i.title).join(" · ")}</div>
+      </div>
+      <span class="r">${items.length}개</span>
+    </div>`;
+  }).join("")}
+  <div class="block">
+    <div class="h">Why this journey</div>
+    <div>${(p.items[0]&&p.items[0].rationale) || "선택하신 관심사와 여행 성향에 맞춰 일정을 구성했어요."}
+      ${p.partial_supply ? " 일부 공급사 응답이 없어 가용 재고 기준으로 제안했어요." : ""}</div>
+  </div>
+  ${(p.notes&&p.notes.length)?`<div class="block warn"><div class="h"><span class="dot">!</span>Consider</div>
+    <div>${p.notes.join(" ")}</div></div>`:""}
+  <div class="totrow"><span class="k">Estimated total · ${S.travellers}인</span>
+    <span class="v">${fmtUSD(p.estimated_total)}</span></div>
+  <button class="cta" onclick="V.review()">이대로 좋아요 <span class="ar">→</span></button>
+  <button class="cta ghost" style="margin-top:10px" onclick="V.q5()">말로 바꾸기</button>`, "JOURNEY PROPOSAL");
+};
+
+function itemBadges(it){
+  const b = [];
+  if(it.reviews) b.push(`<span class="jb star">★ ${it.reviews.rating} <span style="color:var(--muted)">(${it.reviews.count})</span></span>`);
+  if(it.free_cancellation) b.push(`<span class="jb free">무료취소</span>`);
+  if(it.instant_confirmation) b.push(`<span class="jb instant">즉시확정</span>`);
+  if(it.service_type === "PRIVATE") b.push(`<span class="jb priv">프라이빗</span>`);
+  else if(it.service_type === "EITHER") b.push(`<span class="jb">그룹·프라이빗 선택</span>`);
+  if(it.pricing_basis === "PER_VEHICLE") b.push(`<span class="jb">차량당 가격</span>`);
+  if(it.pricing_basis === "PER_GROUP") b.push(`<span class="jb">그룹당 가격</span>`);
+  return b.join("");
+}
+function priceLabel(it){
+  if(it.selling_price == null) return "";
+  const per = it.pricing_basis === "PER_VEHICLE" ? " / 차량" : it.pricing_basis === "PER_GROUP" ? " / 그룹" : " / 인";
+  return `$${Math.round(Number(it.selling_price))}${per}`;
+}
+
+V.review = () => {
+  const p = S.proposal;
+  const start = S.startDate ? new Date(S.startDate) : futureDate(30);
+  const byDay = {};
+  (p.items||[]).forEach(it => { (byDay[it.day]=byDay[it.day]||[]).push(it); });
+  const days = Object.keys(byDay).sort((a,b)=>a-b);
+  const match = S.dna ? Math.max(...Object.values(S.dna)) : 92;
+  screen(`
+  <div class="kicker" style="display:flex;justify-content:space-between">
+    <span>Journey Review</span><span style="color:var(--red);font-weight:800;font-size:20px;letter-spacing:0">${match}%</span></div>
+  <h1 class="sm">최종 확인</h1>
+  <p class="sub">일자별 구성이에요. 예약은 다음 단계에서 진행돼요.</p>
+  <div class="rule"></div>
+  ${days.map(day=>{
+    const d = new Date(start); d.setDate(d.getDate()+(day-1));
+    const wk = "일월화수목금토"[d.getDay()];
+    return byDay[day].map((it,idx)=>{
+      const hasItin = it.itinerary && it.itinerary.length && it.itinerary[0].blocks.length;
+      return `<div class="jcard" id="jc-${day}-${idx}">
+        <div class="hd">
+          <div><div class="day">DAY ${day} · ${d.getMonth()+1}.${d.getDate()} ${wk}</div>
+            <div class="t">${it.title}</div></div>
+          <div style="text-align:right;white-space:nowrap"><div style="font-weight:800">${priceLabel(it)}</div>
+            <div class="day">${it.source}</div></div>
+        </div>
+        <div class="jbadges">${itemBadges(it)}</div>
+        <div class="meta">${it.rationale}${it.pickup ? ` · 픽업 ${it.pickup.location}${it.pickup.time?` ${it.pickup.time}`:""}` : ""}</div>
+        ${hasItin ? `
+          <div class="exp">${it.itinerary.map(dd=>dd.blocks.map(bk=>
+            `<b>${bk.when||""}</b><div class="blk">${bk.text||""}</div>`).join("")).join("")}</div>
+          <button class="togg" onclick="document.getElementById('jc-${day}-${idx}').classList.toggle('open')">
+            상세 일정 보기</button>` : ""}
+      </div>`;
+    }).join("");
+  }).join("")}
+  <div class="totrow"><span class="k">Estimated total · ${S.travellers}인</span>
+    <span class="v">${fmtUSD(p.estimated_total)}</span></div>
+  <button class="cta" onclick="V.booking()">예약으로 진행하기 <span class="ar">→</span></button>`, "JOURNEY REVIEW");
+};
+
+V.booking = async () => {
+  const items = bookableItems();
+  screen(`<div class="kicker">Booking · Phase 1 · TravelShop</div>
+    <h1 class="sm">${items.length}개 상품을 예약해요</h1>
+    <p class="sub">가격과 잔여 좌석을 TravelShop에서 실시간으로 다시 확인하는 중…</p>
+    <div class="prog"><i style="width:40%"></i></div>`, "BOOKING");
+  // real price check per item
+  const priced = [];
+  for(const it of items){
+    try{
+      const q = new URLSearchParams({product_type:it.product_type, travellers:String(S.travellers)});
+      if(S.startDate) q.set("travel_date", S.startDate);
+      const pr = await api("GET", `/products/${encodeURIComponent(it.product_id)}/price?`+q);
+      priced.push({it, price: pr});
+    }catch(e){ priced.push({it, price:null, err:e}); }
+  }
+  S.priced = priced;
+  const total = priced.reduce((s,x)=> s + (x.price? Number(x.price.commercial.customer_price)*S.travellers : 0), 0);
+  S._bookTotal = total;
+  screen(`
+  <div class="kicker">Booking · Phase 1 · TravelShop</div>
+  <h1 class="sm">${items.length}개 상품을 예약해요</h1>
+  <p class="sub">결제는 공급사 TravelShop에서 처리되고, 바우처는 C-Cube의 My Journey에 자동 저장돼요.</p>
+  <div class="rule"></div>
+  ${priced.map(({it,price,err})=>`
+    <div class="bk">
+      <div><div class="t">${it.title}</div>
+        <div class="m">Day ${it.day} · ${S.travellers}인 · ${it.source}
+          ${it.free_cancellation?" · 무료취소":""}${it.instant_confirmation?" · 즉시확정":""}</div></div>
+      <div class="p">${err? "확인 실패" : fmtUSD(Number(price.commercial.customer_price)*S.travellers)}</div>
+    </div>`).join("")}
+  ${(()=>{ const dep = priced.map(x=>x.it.deposit_policy).find(Boolean);
+    return dep ? `<div class="note" style="color:var(--ink)">💳 선입금 옵션: <b>${dep}</b> —
+      전액 결제 또는 예약금 결제를 선택할 수 있어요.</div>` : ""; })()}
+  <div class="note">가격은 <b>supplier_price + markup + fees</b> 로 계산된 C-Cube 판매가예요.
+    예약 시 각 상품마다 <b>Idempotency-Key</b>가 발급되고, 백엔드 상태머신
+    (DRAFT → PRICE_CHECK → AVAILABLE → BOOKING_PENDING → CONFIRMED)을 통과해요.</div>
+  <button class="cta" onclick="V.processing()">${fmtUSD(total)} 예약하기 <span class="ar">→</span></button>`, "BOOKING");
+};
+
+V.processing = async () => {
+  const items = S.priced.filter(x=>x.price);
+  screen(`
+  <div class="kicker">Booking · Processing</div>
+  <div class="prog"><i id="pbar"></i></div>
+  <h1 class="sm" id="pmsg">공급사에 확인 중이에요</h1>
+  <p class="sub">Availability → Pricing → Booking. 잠시만 기다려 주세요.</p>
+  <ul class="steps" id="psteps">
+    <li data-k="avail">재고 확인<span>Availability</span></li>
+    <li data-k="price">가격 재확인<span>Pricing</span></li>
+    <li data-k="book">예약 생성<span>Booking</span></li>
+  </ul>`, "BOOKING");
+  const bar = document.getElementById("pbar");
+  const steps = [...document.querySelectorAll("#psteps li")];
+  const setStep = (i) => steps.forEach((li,idx)=>{
+    li.classList.toggle("done", idx<i); li.classList.toggle("active", idx===i);
+  });
+  setStep(0); bar.style.width="20%"; await sleep(500);
+  setStep(1); bar.style.width="45%"; await sleep(500);
+  setStep(2); bar.style.width="70%";
+
+  const results = [];
+  for(const {it,price} of items){
+    const key = (crypto.randomUUID&&crypto.randomUUID()) || ("cmp-"+Date.now()+"-"+Math.random());
+    try{
+      const b = await api("POST","/bookings",{
+        source: it.source, product_id: it.product_id, product_type: it.product_type,
+        title: it.title, travellers: S.travellers,
+        travel_date: S.startDate || null,
+        expected_amount: price.supplier_total,
+      }, {"Idempotency-Key": key});
+      results.push({it, b});
+    }catch(e){ results.push({it, b:{status:"BOOKING_FAILED", error:e.payload||e.message}}); }
+  }
+  S.bookings = results;
+  bar.style.width="100%"; steps.forEach(li=>li.classList.add("done"));
+  await sleep(400);
+  V.booked();
+};
+
+V.booked = () => {
+  tabbar.hidden = false;
+  setTab("booked");
+  const dest = (S.destination||"YOUR").toUpperCase();
+  const start = S.startDate ? new Date(S.startDate) : futureDate(30);
+  const end = new Date(start); end.setDate(end.getDate()+S.days-1);
+  const confirmed = S.bookings.filter(r=>r.b.is_confirmed);
+  screen(`
+  <div class="kicker">My Journey · Booked</div>
+  <h1 class="sm">MY ${dest}<br/>JOURNEY</h1>
+  <p class="sub">${S.days} Days · ${ymd(start).slice(5)} – ${ymd(end).slice(5)} · ${S.travellers}인</p>
+  <div class="rule"></div>
+  <div class="totrow" style="border-top:0;padding-top:14px;margin-top:8px">
+    <span class="k">Confirmed</span>
+    <span class="v">${confirmed.length} / ${S.bookings.length}</span>
+  </div>
+  ${S.bookings.map(({it,b})=>{
+    const ok = b.is_confirmed;
+    return `<div class="bk ${ok?'ok':''}">
+      <div><div class="t">${it.title}</div>
+        <div class="m">${ok
+          ? `CONFIRMED · ${b.supplier_booking_id} · ${b.reference}`
+          : (b.status||'FAILED')} </div></div>
+      <div class="p">${ok && b.commercial ? fmtUSD(b.commercial.customer_price) : '—'}</div>
+    </div>`;
+  }).join("")}
+  <div class="note">각 예약은 백엔드에 <b>orchestration 레코드</b>로 저장됐고, 상태 전이는
+    <code>booking_events</code> 감사 로그에 기록됩니다. 실제 바우처 발급은 라이브 공급사 연동 단계에서 붙습니다.</div>
+  ${confirmed[0] ? `<button class="cta dark" onclick="V.today()">오늘 일정 보기 <span class="ar">→</span></button>` : ""}`,
+  "MY JOURNEY");
+};
+
+V.today = () => {
+  setTab("today");
+  const dest = (S.destination||"YOUR").toUpperCase();
+  const items = S.bookings.filter(r=>r.b.is_confirmed).map(r=>r.it);
+  // build a timeline from real pickup times + itinerary blocks where available
+  const fallback = ["09:00","11:30","14:00","16:30","19:00"];
+  const withT = items
+    .map((it,i)=>({it, t: it.pickup && it.pickup.time ? it.pickup.time : (fallback[i]||"~")}))
+    .sort((a,b)=> a.t.localeCompare(b.t));
+  const rows = [];
+  withT.forEach(({it,t})=>{
+    rows.push({time:t==="~"?"":t, text:it.title, tag:"예약 확정",
+               lead:it.pickup?`픽업 · ${it.pickup.location}`:""});
+    (it.itinerary||[]).forEach(dd => (dd.blocks||[]).forEach(bk=>{
+      rows.push({time:"", text:bk.text||"", tag:bk.when||"", sub:true});
+    }));
+  });
+  screen(`
+  <div class="kicker">Today · Day 1</div>
+  <h1 class="sm">${dest}</h1>
+  <p class="sub">오늘 확정된 일정과 상품별 상세 일정이에요.</p>
+  <div class="today-hd"></div>
+  ${rows.length ? rows.map((r,i)=>`
+    <div class="tl ${i===0&&r.time?'now':''}">
+      <span class="time">${r.time||""}</span>
+      <span class="ti">${r.sub?`<span style="color:var(--muted);font-weight:400">${r.text}</span>`:r.text}
+        ${r.lead?`<div style="font-size:11px;color:var(--muted);font-weight:400">${r.lead}</div>`:""}</span>
+      <span class="pill ${r.sub?'mut':''}">${r.tag}</span>
+    </div>`).join("") : `<p class="sub">확정된 일정이 아직 없어요.</p>`}
+  <div class="grid3">
+    <div><div class="k">Map</div><div class="s">지도 열기</div></div>
+    <div><div class="k">Booking</div><div class="s">예약 내역</div></div>
+    <div><div class="k">Voucher</div><div class="s">바우처 ${items.length}장</div></div>
+  </div>
+  <button class="cta ghost" onclick="V.booked()">← My Journey</button>`, "TODAY");
+};
+
+const sleep = (ms) => new Promise(r=>setTimeout(r,ms));
+function setTab(k){
+  [...tabbar.querySelectorAll("button")].forEach(b=>b.classList.toggle("on", b.dataset.go===k));
+}
+tabbar.querySelectorAll("button[data-go]").forEach(b=>{
+  b.onclick = () => {
+    const k = b.dataset.go;
+    if(k==="booked") V.booked();
+    else if(k==="today") V.today();
+    else if(k==="journey"){ if(S.proposal) V.review(); }
+  };
+});
+
+// health chip in the dev tag
+fetch("/health").then(r=>r.json()).then(h=>{
+  document.querySelector(".devtag").textContent =
+    `DEV SCAFFOLD · Companion V1 → TravelOS (${h.env}/${h.supplier_mode})`;
+}).catch(()=>{});
+
+V.landing();
+</script>
+</body>
+</html>

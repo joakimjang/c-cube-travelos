@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C-Cube TravelOS — Admin</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2430; --line:#2b3440;
+    --fg:#e6edf3; --muted:#8b949e; --accent:#4ea1ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;}
+  [hidden]{display:none!important;}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:13px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+  a{color:var(--accent);text-decoration:none;}
+  code,.mono{font-family:var(--mono);font-size:12px;}
+
+  header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);
+    position:sticky;top:0;background:var(--bg);z-index:5;}
+  header h1{font-size:14px;margin:0;font-weight:700;letter-spacing:.02em;}
+  header .env{font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted);}
+  header .spacer{flex:1;}
+  header button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
+    padding:6px 12px;font:inherit;cursor:pointer;}
+  header button:hover{border-color:var(--accent);}
+
+  .wrap{display:grid;grid-template-columns:180px 1fr;min-height:calc(100vh - 46px);}
+  nav{border-right:1px solid var(--line);padding:12px 0;}
+  nav a{display:block;padding:8px 20px;color:var(--muted);cursor:pointer;border-left:2px solid transparent;}
+  nav a.on{color:var(--fg);border-left-color:var(--accent);background:var(--panel);}
+  main{padding:22px 26px 60px;max-width:1100px;}
+
+  section{display:none;}
+  section.on{display:block;animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:26px 0 10px;}
+  h2:first-child{margin-top:0;}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;}
+  .card .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .card .v{font-size:16px;font-weight:700;margin-top:3px;word-break:break-word;}
+  .card .v.sm{font-size:13px;font-weight:600;}
+
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.06em;}
+  tr:hover td{background:var(--panel);}
+  .tick{color:var(--ok);font-weight:700;}
+  .cross{color:var(--line);}
+  .pill{font-size:10px;padding:2px 7px;border-radius:999px;font-weight:700;letter-spacing:.03em;
+    white-space:nowrap;display:inline-block;}
+  #dod-table td:nth-child(2){white-space:nowrap;width:1%;}
+  .pill.ok{background:rgba(63,185,80,.15);color:var(--ok);}
+  .pill.warn{background:rgba(210,153,34,.15);color:var(--warn);}
+  .pill.bad{background:rgba(248,81,73,.15);color:var(--bad);}
+  .pill.mut{background:var(--panel2);color:var(--muted);}
+  .pill.done{background:rgba(63,185,80,.15);color:var(--ok);}
+  .pill.partial{background:rgba(210,153,34,.15);color:var(--warn);}
+  .pill.todo{background:var(--panel2);color:var(--muted);}
+  /* coverage health states */
+  .pill.st-ok{background:rgba(63,185,80,.15);color:var(--ok);}
+  .pill.st-degraded{background:rgba(210,153,34,.15);color:var(--warn);}
+  .pill.st-error{background:rgba(248,81,73,.18);color:var(--bad);}
+  .pill.st-info{background:var(--panel2);color:var(--muted);}
+  tr.probe.actionable{cursor:pointer;}
+  tr.probe.actionable td:first-child::before{content:"▸ ";color:var(--muted);}
+  tr.probe.actionable.open td:first-child::before{content:"▾ ";}
+  tr.detail-row td{background:var(--panel);border-bottom:2px solid var(--line);}
+  .detail-box .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:8px 0 4px;}
+  .detail-box .problem{color:var(--fg);font-family:var(--mono);font-size:12px;white-space:pre-wrap;
+    background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;}
+  .detail-box ol{margin:4px 0 8px;padding-left:20px;}
+  .detail-box ol li{margin:3px 0;}
+  .health-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .health-row .h{padding:6px 12px;border:1px solid var(--line);border-radius:8px;font-weight:700;}
+  .health-row .h.st-ok{color:var(--ok);}
+  .health-row .h.st-degraded{color:var(--warn);}
+  .health-row .h.st-error{color:var(--bad);}
+
+  .kv{font-family:var(--mono);font-size:12px;background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;padding:12px;overflow:auto;}
+  .muted{color:var(--muted);}
+  details{margin-top:4px;}
+  summary{cursor:pointer;color:var(--muted);}
+  .timeline{font-family:var(--mono);font-size:11px;color:var(--muted);}
+  .timeline b{color:var(--ok);}
+  .bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;display:inline-block;width:120px;vertical-align:middle;}
+  .bar i{display:block;height:100%;background:var(--accent);}
+  .err{color:var(--bad);white-space:pre-wrap;font-family:var(--mono);font-size:12px;}
+  main.refreshing{opacity:.8;transition:opacity .1s;}
+  .auto{font-size:11px;color:var(--muted);}
+</style>
+</head>
+<body>
+<header>
+  <h1>C-Cube TravelOS · Admin</h1>
+  <span class="env" id="env-chip">…</span>
+  <span class="spacer"></span>
+  <label class="auto"><input type="checkbox" id="autorefresh" /> auto 5s</label>
+  <button id="refresh">↻ Refresh</button>
+</header>
+<div class="wrap">
+  <nav id="nav">
+    <a data-s="overview" class="on">Overview</a>
+    <a data-s="suppliers">Suppliers</a>
+    <a data-s="routing">Source Routing</a>
+    <a data-s="commercial">Commercial</a>
+    <a data-s="bookings">Bookings</a>
+    <a data-s="calls">Supplier Calls</a>
+    <a data-s="coverage">Coverage</a>
+  </nav>
+  <main>
+    <section id="overview" class="on">
+      <h2>System health</h2>
+      <div class="health-row" id="health-row"><span class="muted">probing…</span></div>
+      <h2>System</h2>
+      <div class="cards" id="sys-cards"></div>
+      <h2>Feature flags</h2>
+      <div class="cards" id="flag-cards"></div>
+      <h2>Registered adapters</h2>
+      <div id="adapters-mini"></div>
+    </section>
+
+    <section id="suppliers">
+      <h2>Supplier capability matrix</h2>
+      <p class="muted">Declared capabilities per adapter (spec §5). A service dispatches only where the
+        capability is <span class="tick">✓</span>.</p>
+      <div style="overflow-x:auto"><table id="sup-table"></table></div>
+    </section>
+
+    <section id="routing">
+      <h2>Routing rules</h2>
+      <p class="muted">Category → ordered supplier list (spec §6). Data, not hard-coded — editable via
+        this table / <code>supplier_integrations</code> later.</p>
+      <div style="overflow-x:auto"><table id="rule-table"></table></div>
+      <h2>Resolution samples</h2>
+      <div style="overflow-x:auto"><table id="resolve-table"></table></div>
+    </section>
+
+    <section id="commercial">
+      <h2>Commercial rules</h2>
+      <p class="muted">supplier_price + markup + fees − discount = customer_price (spec §10).</p>
+      <div style="overflow-x:auto"><table id="crule-table"></table></div>
+      <h2>Worked example — supplier $100.00 + $8.00 tax</h2>
+      <div class="kv" id="cexample"></div>
+    </section>
+
+    <section id="bookings">
+      <h2>Bookings <span class="muted" id="bk-summary"></span></h2>
+      <p class="muted">C-Cube orchestration records. <span class="tick">confirmed</span> requires a
+        supplier booking reference (spec §9).</p>
+      <div style="overflow-x:auto"><table id="bk-table"></table></div>
+    </section>
+
+    <section id="calls">
+      <h2>Supplier call telemetry <span class="auto" id="calls-uptime"></span></h2>
+      <div class="cards" id="call-stats"></div>
+      <h2>Recent calls</h2>
+      <div style="overflow-x:auto"><table id="call-table"></table></div>
+    </section>
+
+    <section id="coverage">
+      <h2>Definition of Done — live probes (spec §35)</h2>
+      <p class="muted">각 항목을 실시간으로 점검합니다.
+        <span class="pill st-degraded">지연</span> /
+        <span class="pill st-error">에러, 조치 필요</span> 행을 누르면 원인과 점검 항목이 열립니다.</p>
+      <div class="health-row" id="cov-health"></div>
+      <div style="overflow-x:auto"><table id="dod-table"></table></div>
+      <h2>Phase status (spec §26 / §31)</h2>
+      <div style="overflow-x:auto"><table id="phase-table"></table></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = (s,el=document)=>el.querySelector(s);
+const api = (p)=>fetch("/admin/api/"+p).then(r=>{ if(!r.ok) throw new Error(p+" → "+r.status); return r.json(); });
+const esc = (s)=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const cap = (b)=> b ? '<span class="tick">✓</span>' : '<span class="cross">·</span>';
+const ST = { ok:"정상", degraded:"지연", error:"에러, 조치 필요", info:"확인" };
+let COVERAGE = null;  // last coverage payload, shared by Overview + Coverage tabs
+
+// nav
+document.querySelectorAll("#nav a").forEach(a=>a.onclick=()=>{
+  document.querySelectorAll("#nav a").forEach(x=>x.classList.toggle("on",x===a));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===a.dataset.s));
+});
+
+async function loadOverview(){
+  const [s] = await Promise.all([api("system"), ensureCoverage()]);
+  $("#env-chip").textContent = `${s.env} · ${s.supplier_mode}`;
+  $("#sys-cards").innerHTML = [
+    ["Environment", s.env],["Supplier mode", s.supplier_mode],
+    ["Database", s.database],["Redis", s.redis],
+    ["Enabled sources", s.enabled_sources.join(", ")],
+    ["Default markup", s.commercial_default.markup_pct + "%"],
+  ].map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v sm">${esc(v)}</div></div>`).join("");
+  $("#flag-cards").innerHTML = Object.entries(s.feature_flags).map(([k,v])=>
+    `<div class="card"><div class="k">ENABLE_${k.toUpperCase()}</div>
+     <div class="v">${v ? '<span class="pill ok">on</span>' : '<span class="pill mut">off</span>'}</div></div>`).join("");
+  $("#adapters-mini").innerHTML = s.registered_adapters.map(a=>`<span class="pill mut" style="margin-right:6px">${esc(a)}</span>`).join("")
+    || '<span class="muted">none</span>';
+  renderHealthRow($("#health-row"));
+}
+
+function renderHealthRow(el){
+  if(!el || !COVERAGE) return;
+  const s = COVERAGE.summary || {};
+  el.innerHTML = [
+    ["st-ok", ST.ok, s.ok||0],
+    ["st-degraded", ST.degraded, s.degraded||0],
+    ["st-error", ST.error, s.error||0],
+  ].map(([c,label,n])=>`<span class="h ${c}">${label} <b>${n}</b></span>`).join("")
+   + (COVERAGE.action_required ? ` <span class="muted">— Coverage 탭에서 확인</span>` : "");
+}
+
+async function loadSuppliers(){
+  const {suppliers} = await api("suppliers");
+  const caps = suppliers.length ? Object.keys(suppliers[0].capabilities) : [];
+  $("#sup-table").innerHTML =
+    `<tr><th>Source</th><th>Adapter</th><th>Mode</th>${caps.map(c=>`<th>${c.slice(0,6)}</th>`).join("")}</tr>` +
+    suppliers.map(s=>`<tr>
+      <td><b>${esc(s.source)}</b></td><td class="mono">${esc(s.adapter)}</td>
+      <td><span class="pill ${s.mode==='mock'?'mut':'ok'}">${s.mode}</span></td>
+      ${caps.map(c=>`<td>${cap(s.capabilities[c])}</td>`).join("")}
+    </tr>`).join("");
+}
+
+async function loadRouting(){
+  const r = await api("routing");
+  $("#rule-table").innerHTML = `<tr><th>Category</th><th>Primary</th><th>Secondary</th></tr>` +
+    r.rules.map(x=>`<tr><td><b>${esc(x.category)}</b></td><td>${esc(x.primary)}</td>
+      <td class="muted">${x.secondary.map(esc).join(" → ")||"—"}</td></tr>`).join("");
+  $("#resolve-table").innerHTML = `<tr><th>Product type</th><th>Country</th><th>Category</th><th>Resolves to</th></tr>` +
+    r.resolution_samples.map(x=>`<tr><td>${esc(x.product_type)}</td><td>${esc(x.country)}</td>
+      <td class="muted">${esc(x.category)}</td>
+      <td class="mono">${x.resolves_to.map(esc).join(" → ")||'<span class="muted">— none enabled —</span>'}</td></tr>`).join("");
+}
+
+async function loadCommercial(){
+  const c = await api("commercial");
+  $("#crule-table").innerHTML = `<tr><th>Rule</th><th>Priority</th><th>Matcher</th><th>Effect</th></tr>` +
+    c.rules.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.priority}</td>
+      <td class="mono">${esc(JSON.stringify(r.matcher))||"—"}</td>
+      <td class="mono">${esc(JSON.stringify(r.effect))}</td></tr>`).join("");
+  $("#cexample").textContent = JSON.stringify(c.worked_example_supplier_100_usd, null, 2);
+}
+
+async function loadBookings(){
+  const b = await api("bookings?limit=100");
+  $("#bk-summary").textContent = `· ${b.count} rows · ${JSON.stringify(b.by_status)} · gross margin ${b.gross_margin_total} · ${b.idempotency_keys} idempotency keys`;
+  $("#bk-table").innerHTML = `<tr><th>Reference</th><th>Status</th><th>Channel</th><th>Source</th><th>Supplier ref</th><th>Customer</th><th>Margin</th><th>Trail</th></tr>` +
+    (b.bookings.length ? b.bookings.map(x=>`<tr>
+      <td class="mono">${esc(x.reference)}</td>
+      <td><span class="pill ${x.confirmed?'ok':(x.status.includes('FAIL')||x.status.includes('CHANGED')?'bad':'mut')}">${esc(x.status)}</span></td>
+      <td>${esc(x.channel)}</td><td>${esc(x.source)}</td>
+      <td class="mono">${esc(x.supplier_booking_id||'—')}</td>
+      <td>${x.customer_price?esc(x.currency+' '+x.customer_price):'—'}</td>
+      <td>${x.gross_margin?esc(x.gross_margin):'—'}</td>
+      <td><details><summary>${x.events.length} events</summary>
+        <div class="timeline">${x.events.map(e=>`${esc(e.from||'∅')} → <b>${esc(e.to)}</b>${e.detail?' · '+esc(e.detail):''}`).join("<br/>")}</div>
+      </details></td>
+    </tr>`).join("") : `<tr><td colspan="8" class="muted">No bookings yet — create one via /companion, /demo or POST /bookings.</td></tr>`);
+}
+
+async function loadCalls(){
+  const t = await api("telemetry");
+  $("#calls-uptime").textContent = `· uptime ${t.stats.uptime_seconds}s · ${t.stats.total} calls`;
+  $("#call-stats").innerHTML = Object.entries(t.stats.by_supplier).map(([k,v])=>`
+    <div class="card"><div class="k">${esc(k)}</div>
+      <div class="v sm">${v.count} calls · ${v.errors} err</div>
+      <div class="muted">avg ${v.avg_latency_ms} ms</div></div>`).join("")
+    || '<div class="card"><div class="muted">no supplier calls recorded yet</div></div>';
+  $("#call-table").innerHTML = `<tr><th>When</th><th>Supplier</th><th>Endpoint</th><th>Status</th><th>Latency</th><th>Error</th><th>Correlation</th></tr>` +
+    (t.recent.length ? t.recent.map(c=>`<tr>
+      <td class="mono">${new Date(c.ts*1000).toLocaleTimeString()}</td>
+      <td>${esc(c.supplier)}</td><td class="mono">${esc(c.endpoint)}</td>
+      <td><span class="pill ${c.status==='ok'?'ok':'bad'}">${esc(c.status)}</span></td>
+      <td>${c.latency_ms} ms</td><td class="err">${esc(c.error_code||'')}</td>
+      <td class="mono muted">${esc((c.correlation_id||'').slice(0,12))}</td>
+    </tr>`).join("") : `<tr><td colspan="7" class="muted">nothing yet</td></tr>`);
+}
+
+async function ensureCoverage(){
+  if(!COVERAGE) COVERAGE = await api("coverage");
+  return COVERAGE;
+}
+
+async function loadCoverage(){
+  const c = await ensureCoverage();
+  renderHealthRow($("#cov-health"));
+
+  const rows = c.probes.map((x,i)=>{
+    const actionable = x.status==="degraded" || x.status==="error";
+    const detailRow = actionable ? `
+      <tr class="detail-row" id="probe-d-${i}" hidden><td colspan="4">
+        <div class="detail-box">
+          <div class="lbl">무엇이 문제인가</div>
+          <div class="problem">${esc(x.error||"—")}</div>
+          ${x.latency_ms!=null?`<div class="lbl">응답 시간</div><div class="problem">${x.latency_ms} ms</div>`:""}
+          <div class="lbl">점검 항목</div>
+          <ol>${(x.checklist||[]).map(s=>`<li>${esc(s)}</li>`).join("") || "<li class='muted'>추가 점검 항목 없음</li>"}</ol>
+        </div>
+      </td></tr>` : "";
+    return `<tr class="probe ${actionable?'actionable':''}" ${actionable?`data-d="probe-d-${i}"`:""}>
+      <td>${esc(x.item)}</td>
+      <td><span class="pill st-${x.status}">${ST[x.status]||x.status}</span></td>
+      <td class="muted mono">${esc(x.detail)}</td>
+      <td class="muted">${actionable?'열기':''}</td>
+    </tr>${detailRow}`;
+  }).join("");
+  $("#dod-table").innerHTML =
+    `<tr><th>항목</th><th>상태</th><th>실시간 상세</th><th></th></tr>` + rows;
+
+  $("#dod-table").querySelectorAll("tr.actionable").forEach(tr=>{
+    tr.onclick = ()=>{
+      const d = document.getElementById(tr.dataset.d);
+      if(!d) return;
+      d.hidden = !d.hidden;
+      tr.classList.toggle("open", !d.hidden);
+    };
+  });
+
+  $("#phase-table").innerHTML = `<tr><th>Phase</th><th>Status</th><th>Note</th></tr>` +
+    c.phases.map(p=>`<tr><td><b>${esc(p.phase)}</b></td>
+      <td><span class="pill ${p.status}">${p.status}</span></td>
+      <td class="muted">${esc(p.note)}</td></tr>`).join("");
+}
+
+const LOADERS = [loadOverview,loadSuppliers,loadRouting,loadCommercial,loadBookings,loadCalls,loadCoverage];
+async function refreshAll(){
+  const m = document.querySelector("main");
+  m.classList.add("refreshing");
+  COVERAGE = null;  // re-probe
+  try{ await Promise.all(LOADERS.map(f=>f().catch(e=>console.error(e)))); }
+  finally{ m.classList.remove("refreshing"); }
+}
+$("#refresh").onclick = refreshAll;
+let timer=null;
+$("#autorefresh").onchange = (e)=>{
+  clearInterval(timer);
+  if(e.target.checked) timer = setInterval(refreshAll, 5000);
+};
+refreshAll();
+</script>
+</body>
+</html>

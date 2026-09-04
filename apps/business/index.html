@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C-Cube Business</title>
+<style>
+  :root{
+    --ink:#14213d; --paper:#fff; --wash:#f4f6fb; --line:#dfe3ec; --muted:#6b7280;
+    --brand:#2f5bea; --ok:#1f7a3d; --plan:#9a7b12; --bad:#c0392b;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--wash);color:var(--ink);
+    font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;}
+  a{color:var(--brand);text-decoration:none;}
+  code,.mono{font-family:var(--mono);font-size:12px;}
+
+  header{background:var(--paper);border-bottom:1px solid var(--line);padding:12px 22px;
+    display:flex;align-items:center;gap:12px;}
+  header h1{font-size:15px;margin:0;font-weight:800;}
+  header .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;}
+  header .spacer{flex:1;}
+  header a{font-size:12px;}
+
+  .wrap{display:grid;grid-template-columns:190px 1fr;min-height:calc(100vh - 46px);}
+  nav{background:var(--paper);border-right:1px solid var(--line);padding:12px 0;}
+  nav a{display:block;padding:9px 22px;color:var(--muted);cursor:pointer;border-left:3px solid transparent;}
+  nav a.on{color:var(--ink);border-left-color:var(--brand);background:var(--wash);font-weight:700;}
+  main{padding:24px 28px 60px;max-width:1080px;}
+
+  section{display:none;}
+  section.on{display:block;}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:24px 0 10px;}
+  h2:first-child{margin-top:0;}
+
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+  label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px;}
+  input,select,textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:var(--paper);}
+  textarea{min-height:60px;resize:vertical;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+  .row>div{flex:1;min-width:150px;}
+  button{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;margin-top:12px;}
+  button.ghost{background:var(--paper);color:var(--ink);border:1px solid var(--line);font-weight:500;}
+  button:disabled{opacity:.5;cursor:wait;}
+
+  .flow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;font-size:11px;}
+  .flow span{padding:4px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);}
+  .flow span.done{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .flow span.active{border-color:var(--brand);color:var(--brand);font-weight:700;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);}
+  tr:hover td{background:var(--wash);}
+  .pill{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;}
+  .pill.ok{background:#e6f4ea;color:var(--ok);}
+  .pill.plan{background:#fbf3d9;color:var(--plan);}
+  .pill.mut{background:var(--wash);color:var(--muted);}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;}
+  .kpi .k{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:150px;}
+  .kpi .k .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .kpi .k .v{font-size:18px;font-weight:800;margin-top:2px;}
+  .muted{color:var(--muted);}
+  pre{background:var(--wash);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:11px;max-height:240px;}
+  .err{color:var(--bad);white-space:pre-wrap;font-family:var(--mono);font-size:12px;margin-top:8px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>C-Cube Business</h1>
+  <span class="tag">B2B · workflow scaffold</span>
+  <span class="spacer"></span>
+  <a href="/admin">Admin →</a> <a href="/docs">API →</a>
+</header>
+<div class="wrap">
+  <nav id="nav">
+    <a data-s="workflow" class="on">Workflow</a>
+    <a data-s="companies">Companies</a>
+    <a data-s="settlement">Settlement</a>
+    <a data-s="modules">Module map</a>
+  </nav>
+  <main>
+    <section id="workflow" class="on">
+      <h2>Client Request → Quote → Proposal → Approval → Booking (spec §14)</h2>
+      <div class="flow" id="flow">
+        <span data-f="company">Company</span><span data-f="request">Request</span>
+        <span data-f="analysis">AI analysis</span><span data-f="quote">Quote</span>
+        <span data-f="proposal">Proposal</span><span data-f="approve">Approve + Book</span>
+        <span data-f="settle">Settlement</span>
+      </div>
+
+      <div class="panel">
+        <div class="row">
+          <div>
+            <label>Company</label>
+            <select id="w-company"></select>
+          </div>
+          <div>
+            <label>New company (optional)</label>
+            <input id="w-newco" placeholder="e.g. Acme Corp" />
+          </div>
+          <div>
+            <label>Negotiated markup % (optional)</label>
+            <input id="w-markup" type="number" placeholder="e.g. 8" />
+          </div>
+        </div>
+        <div class="row">
+          <div><label>Request title</label><input id="w-title" value="Q4 incentive scouting — Istanbul" /></div>
+          <div><label>Destination</label><input id="w-dest" value="Istanbul" /></div>
+          <div><label>Country</label><input id="w-country" value="TR" /></div>
+        </div>
+        <div class="row">
+          <div><label>Start date</label><input id="w-date" type="date" /></div>
+          <div><label>Pax</label><input id="w-pax" type="number" value="12" /></div>
+          <div><label>Duration (days)</label><input id="w-days" type="number" value="3" /></div>
+        </div>
+        <label>Brief</label>
+        <textarea id="w-brief">Culture and food focused, relaxed pace, small group. Budget conscious.</textarea>
+        <button id="w-run">Run workflow</button>
+        <div class="err" id="w-err"></div>
+      </div>
+
+      <div id="w-out"></div>
+    </section>
+
+    <section id="companies">
+      <h2>Companies / 거래처</h2>
+      <div style="overflow-x:auto"><table id="co-table"></table></div>
+    </section>
+
+    <section id="settlement">
+      <h2>Settlement summary</h2>
+      <div class="kpi" id="settle-kpi"></div>
+      <p class="muted" style="margin-top:14px">Supplier / customer / margin totals across all quotes
+        (ShareValue Smart BM: 판매 정산 · 수익 관리). Per-account view via the Companies tab.</p>
+    </section>
+
+    <section id="modules">
+      <h2>Module map — spec §14 ↔ ShareValue Smart BM</h2>
+      <p class="muted">From <code>docs/supplier-analysis/synthesis.md</code> §C2.
+        <span class="pill ok">implemented</span> = wired to the backend now ·
+        <span class="pill plan">planned</span> = scaffolded / later phase.</p>
+      <div style="overflow-x:auto"><table id="mod-table"></table></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = (s)=>document.querySelector(s);
+const api = (m,p,b)=>fetch("/business/api/"+p,{
+  method:m, headers:{"Content-Type":"application/json"},
+  body: b===undefined?undefined:JSON.stringify(b),
+}).then(async r=>{ const t=await r.text(); let j; try{j=JSON.parse(t)}catch{j=t}
+  if(!r.ok && r.status!==201){ const e=new Error(p+" "+r.status); e.payload=j; throw e; } return j; });
+const esc = (s)=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+document.querySelectorAll("#nav a").forEach(a=>a.onclick=()=>{
+  document.querySelectorAll("#nav a").forEach(x=>x.classList.toggle("on",x===a));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===a.dataset.s));
+  if(a.dataset.s==="companies") loadCompanies();
+  if(a.dataset.s==="settlement") loadSettlement();
+});
+
+const d = new Date(); d.setDate(d.getDate()+35); if(d.getDay()===1) d.setDate(d.getDate()+1);
+$("#w-date").value = d.toISOString().slice(0,10);
+
+function setFlow(step){
+  const order = ["company","request","analysis","quote","proposal","approve","settle"];
+  const i = order.indexOf(step);
+  document.querySelectorAll("#flow span").forEach((s,idx)=>{
+    s.classList.toggle("done", idx<i); s.classList.toggle("active", idx===i);
+  });
+}
+
+async function loadCompanies(){
+  const {companies} = await api("GET","companies");
+  const sel = $("#w-company");
+  sel.innerHTML = `<option value="">— none —</option>` +
+    companies.map(c=>`<option value="${c.id}">${esc(c.name)}${c.account_code?" ("+esc(c.account_code)+")":""}</option>`).join("");
+  $("#co-table").innerHTML = `<tr><th>Name</th><th>Account</th><th>Fare overrides</th><th>Requests</th></tr>` +
+    (companies.length ? companies.map(c=>`<tr>
+      <td><b>${esc(c.name)}</b><div class="muted">${esc(c.contact_email||"")}</div></td>
+      <td class="mono">${esc(c.account_code||"—")}</td>
+      <td class="mono">${esc(JSON.stringify(c.fare_overrides))}</td>
+      <td>${c.requests.map(r=>`<div>${esc(r.reference)} · ${esc(r.title)} · <span class="pill mut">${esc(r.status)}</span></div>`).join("")||"—"}</td>
+    </tr>`).join("") : `<tr><td colspan="4" class="muted">No companies yet — run the workflow.</td></tr>`);
+  return companies;
+}
+
+async function loadSettlement(){
+  const s = await api("GET","settlement");
+  $("#settle-kpi").innerHTML = [
+    ["Quotes", s.quotes],["Supplier total", "$"+s.supplier_total],
+    ["Customer total", "$"+s.customer_total],["Margin", "$"+s.margin_total+" ("+s.margin_pct+"%)"],
+  ].map(([l,v])=>`<div class="k"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("");
+}
+
+async function loadModules(){
+  const {modules} = await api("GET","modules");
+  const groups = {};
+  modules.forEach(m=>(groups[m.group]=groups[m.group]||[]).push(m));
+  $("#mod-table").innerHTML = `<tr><th>Group</th><th>Module</th><th>Status</th><th>Note</th></tr>` +
+    Object.entries(groups).map(([g,items])=>items.map((m,i)=>`<tr>
+      <td>${i===0?`<b>${esc(g)}</b>`:""}</td>
+      <td>${esc(m.module)}</td>
+      <td><span class="pill ${m.status==='implemented'?'ok':'plan'}">${m.status}</span></td>
+      <td class="muted">${esc(m.note)}</td>
+    </tr>`).join("")).join("");
+}
+
+$("#w-run").onclick = async () => {
+  const btn = $("#w-run"); btn.disabled = true; $("#w-err").textContent = ""; $("#w-out").innerHTML = "";
+  try{
+    // 1. company
+    setFlow("company");
+    let companyId = $("#w-company").value;
+    const newco = $("#w-newco").value.trim();
+    if(newco){
+      const mk = $("#w-markup").value ? Number($("#w-markup").value) : null;
+      const c = await api("POST","companies",{name:newco, markup_pct:mk});
+      companyId = c.id;
+    }
+    if(!companyId){ throw new Error("select or create a company"); }
+
+    // 2. request + analysis
+    setFlow("request");
+    const req = await api("POST","requests",{
+      company_id: companyId, title: $("#w-title").value,
+      destination: $("#w-dest").value, country: $("#w-country").value,
+      start_date: $("#w-date").value || null, pax: Number($("#w-pax").value),
+      brief: $("#w-brief").value,
+    });
+    setFlow("analysis");
+
+    // 3. quote
+    setFlow("quote");
+    const quote = await api("POST",`requests/${req.reference}/quote?duration_days=${Number($("#w-days").value)}`);
+
+    // 4. proposal
+    setFlow("proposal");
+    const proposal = await api("POST",`quotes/${quote.id}/proposal`,{});
+
+    // 5. approve + book
+    setFlow("approve");
+    const approved = await api("POST",`proposals/${proposal.id}/approve`);
+
+    // 6. bookings + settlement
+    setFlow("settle");
+    const [bookings, settle] = await Promise.all([
+      api("GET",`companies/${companyId}/bookings`),
+      api("GET",`settlement?company_id=${companyId}`),
+    ]);
+
+    render(req, quote, proposal, approved, bookings.bookings, settle);
+    await loadCompanies(); await loadSettlement();
+  }catch(e){
+    $("#w-err").textContent = "HTTP " + (e.message||"") + "\n" + JSON.stringify(e.payload||"", null, 2);
+    setFlow("");
+  }finally{ btn.disabled = false; }
+};
+
+function render(req, quote, proposal, approved, bookings, settle){
+  $("#w-out").innerHTML = `
+    <div class="panel">
+      <h2 style="margin-top:0">Request ${esc(req.ref)}</h2>
+      <div class="muted">status ${esc(req.status)} · AI analysis:
+        interests = [${(req.analysis.interests||[]).map(esc).join(", ")}]</div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Quote ${esc(quote.reference)}
+        <span class="pill mut">${esc(quote.status)}</span></h2>
+      <div style="overflow-x:auto"><table>
+        <tr><th>Day</th><th>Item</th><th>Src</th><th>Qty</th><th>Supplier</th><th>Customer</th><th>Margin</th><th>Booking</th></tr>
+        ${quote.items.map(it=>`<tr>
+          <td>${it.day}</td><td>${esc(it.title)}</td><td>${esc(it.source)}</td><td>${it.quantity}</td>
+          <td>$${it.supplier_price??"—"}</td><td>$${it.customer_price??"—"}</td>
+          <td>$${it.margin??"—"}</td>
+          <td class="mono">${esc(it.booking_reference||"—")}</td>
+        </tr>`).join("")}
+        <tr><td colspan="4"><b>Total</b></td>
+          <td><b>$${quote.supplier_total}</b></td><td><b>$${quote.customer_total}</b></td>
+          <td><b>$${quote.margin_total}</b></td><td></td></tr>
+      </table></div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Proposal ${esc(proposal.reference)}
+        <span class="pill ok">${esc(approved.proposal ? "APPROVED" : proposal.status)}</span></h2>
+      <div class="muted">${esc(proposal.narrative||"")}</div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Bookings (${bookings.length})</h2>
+      <div style="overflow-x:auto"><table>
+        <tr><th>Reference</th><th>Status</th><th>Source</th><th>Supplier ref</th><th>Customer</th><th>Margin</th></tr>
+        ${bookings.map(b=>`<tr>
+          <td class="mono">${esc(b.reference)}</td>
+          <td><span class="pill ${b.status==='CONFIRMED'?'ok':'mut'}">${esc(b.status)}</span></td>
+          <td>${esc(b.source)}</td><td class="mono">${esc(b.supplier_booking_id||"—")}</td>
+          <td>$${b.customer_price??"—"}</td><td>$${b.gross_margin??"—"}</td>
+        </tr>`).join("") || `<tr><td colspan="6" class="muted">none</td></tr>`}
+      </table></div>
+      <div class="muted" style="margin-top:10px">approve response:
+        <code>${esc(JSON.stringify(approved.bookings))}</code></div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Settlement (this account)</h2>
+      <div class="kpi">
+        ${[["Supplier","$"+settle.supplier_total],["Customer","$"+settle.customer_total],
+           ["Margin","$"+settle.margin_total+" ("+settle.margin_pct+"%)"]]
+          .map(([l,v])=>`<div class="k"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("")}
+      </div>
+    </div>`;
+}
+
+loadCompanies();
+loadModules();
+</script>
+</body>
+</html>

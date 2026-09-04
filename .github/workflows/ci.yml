@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ccube
+          POSTGRES_PASSWORD: ccube
+          POSTGRES_DB: ccube
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ccube"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      CCUBE_DATABASE_URL: postgresql+asyncpg://ccube:ccube@localhost:5432/ccube
+      CCUBE_JWT_SECRET: ci-insecure-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install project
+        run: uv pip install --system ".[dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Type check
+        run: mypy backend integrations database
+
+      - name: Alembic migrations (postgres)
+        run: alembic upgrade head && alembic downgrade base
+
+      - name: Tests
+        run: pytest --cov=backend --cov=integrations --cov-report=term-missing

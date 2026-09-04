@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ccube
+      POSTGRES_PASSWORD: ccube
+      POSTGRES_DB: ccube
+    ports:
+      - "5432:5432"
+    volumes:
+      - ccube_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ccube"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      CCUBE_DATABASE_URL: postgresql+asyncpg://ccube:ccube@db:5432/ccube
+      CCUBE_REDIS_URL: redis://redis:6379/0
+      CCUBE_ENABLE_TRAVELSHOP: "true"
+      CCUBE_ENABLE_MYREALTRIP: "true"
+      CCUBE_ENABLE_SHAREVALUE: "true"
+      CCUBE_SUPPLIER_MODE: mock
+      CCUBE_JWT_SECRET: dev-only-insecure-change-me
+    ports:
+      - "8000:8000"
+
+volumes:
+  ccube_pgdata:

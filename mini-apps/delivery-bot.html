@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>북봇 배송 퍼즐</title>
+<style>
+  :root{
+    --bg:#0d1017; --panel:#161c26; --line:#2a3340; --text:#e7ebf2; --muted:#8b95a6;
+    --accent:#3ea1a0; --gold:#d9a441; --bot:#4f9dff; --wall:#28313d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;
+    font-family:-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;
+    display:flex;flex-direction:column;align-items:center;padding:20px}
+  h1{font-size:18px;margin:0 0 2px;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+  .hud{display:flex;gap:16px;margin-bottom:10px;font-size:13px;font-variant-numeric:tabular-nums}
+  .hud b{color:var(--gold);font-size:15px}
+  .hud .low b{color:#e5544b}
+  #wrap{position:relative}
+  canvas{background:var(--panel);border:1px solid var(--line);border-radius:10px;touch-action:none}
+  .overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(13,16,23,.86);border-radius:10px;text-align:center;padding:20px}
+  .overlay.show{display:flex}
+  .overlay h2{margin:0 0 6px;font-size:22px}
+  .overlay p{color:var(--muted);margin:0 0 16px;font-size:13px}
+  .controls{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px}
+  .controls .r{display:flex;gap:6px}
+  button{font:inherit;font-weight:600;border:none;border-radius:9px;cursor:pointer;
+    background:var(--panel);color:var(--text);border:1px solid var(--line);padding:10px 14px;min-width:46px}
+  button:hover{border-color:var(--muted)}
+  button.primary{background:var(--accent);color:#06131a;border-color:transparent}
+  .bar{display:flex;gap:8px;margin-top:12px}
+  .legend{color:var(--muted);font-size:11px;margin-top:12px;max-width:420px;text-align:center;line-height:1.7}
+  kbd{background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;font-size:11px}
+</style>
+</head>
+<body>
+<h1>북봇 배송 퍼즐</h1>
+<div class="sub">자율주행 배송로봇을 조종해 모든 집에 책을 배달하세요. 배터리가 떨어지기 전에.</div>
+
+<div class="hud">
+  <span>스테이지 <b id="h-level">1</b></span>
+  <span id="h-batt-wrap">배터리 <b id="h-batt">0</b></span>
+  <span>배달 <b id="h-deliv">0/0</b></span>
+  <span>적재 <b id="h-load">0</b></span>
+</div>
+
+<div id="wrap">
+  <canvas id="c" width="480" height="480"></canvas>
+  <div class="overlay" id="ov">
+    <h2 id="ov-title"></h2>
+    <p id="ov-msg"></p>
+    <div class="r" style="display:flex;gap:8px">
+      <button class="primary" id="ov-btn"></button>
+      <button id="ov-retry">다시 시도</button>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="up">▲</button>
+  <div class="r">
+    <button id="left">◀</button>
+    <button id="down">▼</button>
+    <button id="right">▶</button>
+  </div>
+</div>
+<div class="bar">
+  <button id="restart">스테이지 재시작</button>
+</div>
+
+<div class="legend">
+  <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 이동 · 한 칸 = 배터리 1 소모 ·
+  🤖 로봇 · 📚 책 수령소 · 🏠 배달할 집 · ⚡ 충전패드 · ⬛ 장애물<br>
+  책을 실은 상태로 집에 도착하면 배달 완료. 충전패드는 한 번만 작동합니다.
+</div>
+
+<script>
+const LEVELS = [
+  {
+    batt: 14,
+    map: [
+      "R....",
+      "....#",
+      ".##.#",
+      ".#P.#",
+      ".#..H",
+    ],
+  },
+  {
+    batt: 20,
+    map: [
+      "R...#H",
+      ".##.#.",
+      ".#P.#.",
+      ".#.##.",
+      ".#...C",
+      ".....H",
+    ],
+  },
+  {
+    batt: 26,
+    map: [
+      "R......",
+      "####.#.",
+      "P..#.#H",
+      ".#.#.#.",
+      ".#.C.#.",
+      ".#####.",
+      "P.....H",
+    ],
+  },
+  {
+    batt: 30,
+    map: [
+      "R.#.....",
+      "..#.###.",
+      "#....#PH",
+      "#.##.#..",
+      "#.#C.#..",
+      "..#..#.H",
+      ".P####..",
+      ".......H",
+    ],
+  },
+];
+
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+let levelIdx = 0, state = null;
+
+function parse(def){
+  const grid = def.map.map(r => r.split(""));
+  const rows = grid.length, cols = grid[0].length;
+  let bot = {x:0,y:0}, houses = [], pickups = [], charges = [], walls = new Set();
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    const ch = grid[y][x];
+    if(ch === "R") bot = {x,y};
+    else if(ch === "H") houses.push({x,y,done:false});
+    else if(ch === "P") pickups.push({x,y});
+    else if(ch === "C") charges.push({x,y,used:false});
+    else if(ch === "#") walls.add(x+","+y);
+  }
+  return { rows, cols, bot, houses, pickups, charges, walls,
+           batt: def.batt, load: 0, over: false };
+}
+
+function loadLevel(i){
+  levelIdx = i;
+  state = parse(LEVELS[i]);
+  const size = Math.min(480, 64 * Math.max(state.cols, state.rows));
+  c.width = state.cols * 64; c.height = state.rows * 64;
+  c.style.width = Math.min(480, state.cols * 64) + "px";
+  c.style.height = "auto";
+  document.getElementById("ov").classList.remove("show");
+  hud(); render();
+}
+
+function hud(){
+  document.getElementById("h-level").textContent = levelIdx + 1;
+  document.getElementById("h-batt").textContent = state.batt;
+  document.getElementById("h-batt-wrap").classList.toggle("low", state.batt <= 4);
+  const done = state.houses.filter(h => h.done).length;
+  document.getElementById("h-deliv").textContent = done + "/" + state.houses.length;
+  document.getElementById("h-load").textContent = state.load;
+}
+
+function cell(x,y){ return x*64 + y*0; }
+
+function render(){
+  const S = 64;
+  ctx.clearRect(0,0,c.width,c.height);
+  for(let y=0;y<state.rows;y++) for(let x=0;x<state.cols;x++){
+    const px = x*S, py = y*S;
+    ctx.fillStyle = "#141a23";
+    ctx.fillRect(px+1, py+1, S-2, S-2);
+    if(state.walls.has(x+","+y)){
+      ctx.fillStyle = getCss("--wall");
+      ctx.fillRect(px+3, py+3, S-6, S-6);
+    }
+  }
+  const emoji = (x,y,e) => { ctx.font = "34px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(e, x*S + S/2, y*S + S/2 + 2); };
+
+  state.charges.forEach(ch => { if(!ch.used) emoji(ch.x, ch.y, "⚡"); });
+  state.pickups.forEach(p => emoji(p.x, p.y, "📚"));
+  state.houses.forEach(h => emoji(h.x, h.y, h.done ? "✅" : "🏠"));
+  emoji(state.bot.x, state.bot.y, "🤖");
+}
+
+function getCss(v){ return getComputedStyle(document.documentElement).getPropertyValue(v); }
+
+function move(dx, dy){
+  if(!state || state.over) return;
+  const nx = state.bot.x + dx, ny = state.bot.y + dy;
+  if(nx < 0 || ny < 0 || nx >= state.cols || ny >= state.rows) return;
+  if(state.walls.has(nx+","+ny)) return;
+
+  state.bot.x = nx; state.bot.y = ny;
+  state.batt--;
+
+  // pickup
+  if(state.pickups.some(p => p.x === nx && p.y === ny)) state.load++;
+
+  // deliver
+  const h = state.houses.find(h => h.x === nx && h.y === ny && !h.done);
+  if(h && state.load > 0){ h.done = true; state.load--; }
+
+  // charge
+  const ch = state.charges.find(c => c.x === nx && c.y === ny && !c.used);
+  if(ch){ ch.used = true; state.batt += 10; }
+
+  hud(); render();
+
+  const allDone = state.houses.every(h => h.done);
+  if(allDone){ finish(true); return; }
+  if(state.batt <= 0){ finish(false); return; }
+  // dead-end check: not enough battery even in best case is hard; keep simple
+}
+
+function finish(win){
+  state.over = true;
+  const ov = document.getElementById("ov");
+  const last = levelIdx === LEVELS.length - 1;
+  document.getElementById("ov-title").textContent = win ? (last ? "전 구간 배송 완료! 🎉" : "배송 완료!") : "배터리 방전…";
+  document.getElementById("ov-msg").textContent = win
+    ? (last ? "모든 스테이지를 클리어했습니다." : `배터리 ${state.batt} 남음.`)
+    : "경로를 다시 계획해 보세요.";
+  const btn = document.getElementById("ov-btn");
+  if(win && !last){ btn.textContent = "다음 스테이지"; btn.onclick = () => loadLevel(levelIdx + 1); btn.style.display = ""; }
+  else if(win && last){ btn.textContent = "처음부터"; btn.onclick = () => loadLevel(0); btn.style.display = ""; }
+  else { btn.style.display = "none"; }
+  ov.classList.add("show");
+}
+
+document.getElementById("ov-retry").onclick = () => loadLevel(levelIdx);
+document.getElementById("restart").onclick = () => loadLevel(levelIdx);
+
+const KEYMAP = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
+                 w:[0,-1], s:[0,1], a:[-1,0], d:[1,0] };
+window.addEventListener("keydown", e => {
+  if(KEYMAP[e.key]){ e.preventDefault(); move(...KEYMAP[e.key]); }
+});
+document.getElementById("up").onclick = () => move(0,-1);
+document.getElementById("down").onclick = () => move(0,1);
+document.getElementById("left").onclick = () => move(-1,0);
+document.getElementById("right").onclick = () => move(1,0);
+
+// swipe
+let ts = null;
+c.addEventListener("touchstart", e => { const t = e.touches[0]; ts = {x:t.clientX, y:t.clientY}; }, {passive:true});
+c.addEventListener("touchend", e => {
+  if(!ts) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - ts.x, dy = t.clientY - ts.y;
+  if(Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+  if(Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1, 0);
+  else move(0, dy > 0 ? 1 : -1);
+  ts = null;
+}, {passive:true});
+
+loadLevel(0);
+</script>
+</body>
+</html>

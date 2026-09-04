@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C-Cube TravelOS — Dev Console</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #273449; --line: #334155;
+    --fg: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --ok: #34d399;
+    --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Malgun Gothic", sans-serif; }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--line); display: flex;
+    align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    background: rgba(251,191,36,.15); color: var(--warn); border: 1px solid rgba(251,191,36,.4); }
+  header a { color: var(--accent); font-size: 12px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 20px;
+    grid-template-columns: 1fr 1fr; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 18px; }
+  .card.wide { grid-column: 1 / -1; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 0 0 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input, select { width: 100%; background: var(--panel2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    background: var(--panel2); border: 1px solid var(--line); user-select: none; }
+  .chip.on { background: rgba(56,189,248,.18); border-color: var(--accent); color: var(--accent); }
+  button { margin-top: 14px; background: var(--accent); color: #04222e; border: 0;
+    border-radius: 7px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.ghost { background: var(--panel2); color: var(--fg); border: 1px solid var(--line);
+    font-weight: 500; padding: 6px 12px; margin-top: 0; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .dna { display: grid; grid-template-columns: 70px 1fr 34px; gap: 4px 8px; align-items: center;
+    font-size: 12px; margin: 2px 0; }
+  .bar { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px;
+    background: var(--panel2); }
+  .item .t { font-weight: 600; }
+  .item .meta { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+  .item .acts { display: flex; gap: 8px; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px;
+    margin-top: 6px; }
+  .kv b { color: var(--muted); font-weight: 500; }
+  .pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+  .pill.ok { background: rgba(52,211,153,.15); color: var(--ok); }
+  .pill.bad { background: rgba(248,113,113,.15); color: var(--bad); }
+  .pill.wait { background: rgba(251,191,36,.15); color: var(--warn); }
+  .timeline { font-size: 12px; margin-top: 8px; }
+  .timeline span { color: var(--muted); }
+  .timeline b { color: var(--ok); }
+  .flight { display: flex; justify-content: space-between; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; margin-top: 6px; background: var(--panel2); font-size: 13px; }
+  .flight .price { font-weight: 700; }
+  .flight .sub { font-size: 11px; color: var(--muted); }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+  pre { background: #0b1220; border: 1px solid var(--line); border-radius: 6px; padding: 10px;
+    overflow: auto; font-size: 11px; max-height: 280px; }
+  .err { color: var(--bad); font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>C-Cube TravelOS · Dev Console</h1>
+  <span class="badge">개발용 스캐폴드 · Companion 앱 아님</span>
+  <a href="/docs">Swagger &rarr;</a>
+  <a href="/health">/health &rarr;</a>
+  <span id="health" style="font-size:12px;color:var(--muted)"></span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · Trip Interview → AI Journey</h2>
+    <div class="row">
+      <div><label>Destination</label><input id="dest" value="Istanbul" /></div>
+      <div><label>Country (ISO)</label><input id="country" value="TR" /></div>
+    </div>
+    <div class="row">
+      <div><label>Start date</label><input id="start" type="date" /></div>
+      <div><label>Days</label><input id="days" type="number" value="3" min="1" max="14" /></div>
+    </div>
+    <label>Budget (USD, optional)</label><input id="budget" type="number" value="900" />
+    <label>Interests</label>
+    <div class="chips" id="interests"></div>
+    <button id="go-journey">여정 제안 받기</button>
+    <div class="err" id="journey-err"></div>
+  </section>
+
+  <section class="card">
+    <h2>Traveller DNA</h2>
+    <div id="dna"><span class="hint">여정을 제안받으면 DNA가 표시됩니다.</span></div>
+  </section>
+
+  <section class="card wide">
+    <h2>2 · Journey Proposal — 아이템별 가격 확인 & 예약</h2>
+    <div id="proposal"><span class="hint">아직 제안이 없습니다.</span></div>
+    <div id="booking-out"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>3 · Flight Search (ShareValue)</h2>
+    <div class="row">
+      <div><label>Origin (IATA)</label><input id="f-origin" value="ICN" /></div>
+      <div><label>Destination (IATA)</label><input id="f-dest" value="IST" /></div>
+      <div><label>Departure</label><input id="f-dep" type="date" /></div>
+      <div><label>Return</label><input id="f-ret" type="date" /></div>
+    </div>
+    <button id="go-flights">항공 검색</button>
+    <div class="err" id="flight-err"></div>
+    <div id="flights"></div>
+  </section>
+</main>
+
+<script>
+const INTERESTS = ["culture","history","food","adventure","relaxation","nature","nightlife","art","wellness","shopping"];
+const chosen = new Set(["culture","history","food"]);
+const $ = (id) => document.getElementById(id);
+
+function isoPlusDays(n) {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  if (d.getDay() === 1) d.setDate(d.getDate() + 1);   // avoid the mock's "sold-out Monday"
+  return d.toISOString().slice(0, 10);
+}
+$("start").value = isoPlusDays(30);
+$("f-dep").value = isoPlusDays(30);
+$("f-ret").value = isoPlusDays(38);
+
+const chipbox = $("interests");
+INTERESTS.forEach((k) => {
+  const el = document.createElement("span");
+  el.className = "chip" + (chosen.has(k) ? " on" : "");
+  el.textContent = k;
+  el.onclick = () => { chosen.has(k) ? chosen.delete(k) : chosen.add(k);
+    el.classList.toggle("on"); };
+  chipbox.appendChild(el);
+});
+
+async function api(method, path, body, headers) {
+  const res = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json", ...(headers || {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch { json = text; }
+  return { ok: res.ok, status: res.status, json };
+}
+
+function raw(label, obj) {
+  const d = document.createElement("details");
+  d.innerHTML = `<summary>${label} — raw response</summary><pre>${
+    JSON.stringify(obj, null, 2)}</pre>`;
+  return d;
+}
+
+fetch("/health").then((r) => r.json()).then((h) => {
+  const on = Object.keys(h.suppliers).join(", ");
+  $("health").textContent = `· ${h.env} · ${h.supplier_mode} · suppliers: ${on}`;
+}).catch(() => {});
+
+// ---- 1 + 2 : journey ------------------------------------------------------
+let journeyBusy = false;
+$("go-journey").onclick = async () => {
+  if (journeyBusy) return;
+  journeyBusy = true;
+  const btn = $("go-journey"); btn.disabled = true; $("journey-err").textContent = "";
+  const body = {
+    destination: $("dest").value.trim(),
+    country: $("country").value.trim() || null,
+    start_date: $("start").value || null,
+    duration_days: Number($("days").value),
+    interests: [...chosen],
+    budget_total: $("budget").value ? Number($("budget").value) : null,
+    budget_currency: "USD",
+  };
+  try {
+    const { ok, status, json } = await api("POST", "/journeys/propose", body);
+    if (!ok) {
+      $("journey-err").textContent = `HTTP ${status}\n` + JSON.stringify(json, null, 2);
+      return;
+    }
+    renderDNA(json.traveller_dna);
+    renderProposal(json.proposal, body);
+  } finally {
+    btn.disabled = false;
+    journeyBusy = false;
+  }
+};
+
+function renderDNA(dna) {
+  const box = $("dna"); box.innerHTML = "";
+  Object.entries(dna).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => {
+    const row = document.createElement("div");
+    row.className = "dna";
+    row.innerHTML = `<span>${k}</span><span class="bar"><i style="width:${v}%"></i></span><span>${v}</span>`;
+    box.appendChild(row);
+  });
+}
+
+function renderProposal(p, interview) {
+  const box = $("proposal"); box.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "hint";
+  head.textContent = `${p.destination} · ${p.duration_days}일 · 예상합계 ${p.estimated_total} ${p.currency}` +
+    (p.partial_supply ? " · ⚠ 일부 공급사 응답 없음" : "");
+  box.appendChild(head);
+
+  p.items.forEach((it) => {
+    const el = document.createElement("div");
+    el.className = "item";
+    el.innerHTML = `
+      <div class="t">Day ${it.day} — ${it.title}</div>
+      <div class="meta">${it.product_type} · ${it.source} · ${it.product_id}
+        · selling ${it.selling_price ?? "—"} · <i>${it.rationale}</i></div>
+      <div class="acts">
+        <button class="ghost act-price">가격 확인</button>
+        <button class="ghost act-book">예약</button>
+      </div>
+      <div class="detail"></div>`;
+    const detail = el.querySelector(".detail");
+    el.querySelector(".act-price").onclick = () => priceCheck(it, interview, detail);
+    el.querySelector(".act-book").onclick = () => book(it, interview, detail);
+    box.appendChild(el);
+  });
+}
+
+async function priceCheck(it, interview, mount) {
+  mount.innerHTML = `<span class="hint">가격 확인 중…</span>`;
+  const q = new URLSearchParams({ product_type: it.product_type });
+  if (interview.start_date) q.set("travel_date", interview.start_date);
+  const { ok, status, json } = await api("GET", `/products/${encodeURIComponent(it.product_id)}/price?` + q);
+  if (!ok) { mount.innerHTML = `<div class="err">HTTP ${status} ${JSON.stringify(json)}</div>`; return; }
+  const c = json.commercial;
+  mount.innerHTML = "";
+  const kv = document.createElement("div");
+  kv.className = "kv";
+  kv.innerHTML = `
+    <b>supplier_total</b><span>${json.supplier_total} ${json.currency}</span>
+    <b>markup</b><span>${c.markup}</span>
+    <b>service_fee</b><span>${c.service_fee}</span>
+    <b>tax</b><span>${c.tax}</span>
+    <b>discount</b><span>${c.discount}</span>
+    <b>customer_price</b><span>${c.customer_price} ${json.currency}</span>
+    <b>net_revenue</b><span>${c.net_revenue}</span>
+    <b>price_changed</b><span>${json.price_changed}</span>`;
+  mount.appendChild(kv);
+  mount.appendChild(raw("price", json));
+  it._supplier_total = json.supplier_total;
+}
+
+async function book(it, interview, mount) {
+  if (it._booking) return;
+  it._booking = true;
+  mount.innerHTML = `<span class="hint">예약 요청 중…</span>`;
+  const key = (crypto.randomUUID && crypto.randomUUID()) ||
+    ("demo-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+  const body = {
+    source: it.source,
+    product_id: it.product_id,
+    product_type: it.product_type,
+    title: it.title,
+    travellers: 2,
+    travel_date: interview.start_date || null,
+    expected_amount: it._supplier_total ?? null,
+  };
+  const { ok, status, json } = await api("POST", "/bookings", body, { "Idempotency-Key": key });
+  if (!ok && status !== 201) {
+    mount.innerHTML = `<div class="err">HTTP ${status}\n${JSON.stringify(json, null, 2)}</div>`;
+    return;
+  }
+  const confirmed = json.is_confirmed;
+  const failed = json.status === "BOOKING_FAILED";
+  const pill = confirmed ? '<span class="pill ok">CONFIRMED</span>'
+    : failed ? '<span class="pill bad">BOOKING_FAILED</span>'
+    : `<span class="pill wait">${json.status}</span>`;
+  mount.innerHTML = `
+    <div>${pill} <b>${json.reference}</b>
+      ${json.supplier_booking_id ? "· supplier ref " + json.supplier_booking_id : ""}</div>
+    <div class="kv">
+      <b>customer_price</b><span>${json.commercial.customer_price ?? "—"} ${json.currency}</span>
+      <b>net_revenue</b><span>${json.commercial.net_revenue ?? "—"}</span>
+      <b>Idempotency-Key</b><span>${key}</span>
+    </div>
+    <div class="timeline">${json.events.map((e) =>
+      `<span>${e.from ?? "∅"}</span> → <b>${e.to}</b>`).join("  ")}</div>`;
+  mount.appendChild(raw("booking", json));
+
+  if (it.source === "myrealtrip" && failed) {
+    const n = document.createElement("div");
+    n.className = "hint";
+    n.textContent = "↑ MyRealTrip은 아직 booking capability가 없어 의도적으로 BOOKING_FAILED로 종료됩니다 (스펙 §2.2).";
+    mount.appendChild(n);
+  }
+}
+
+// ---- 3 : flights --------------------------------------------------------
+$("go-flights").onclick = async () => {
+  const btn = $("go-flights"); btn.disabled = true; $("flight-err").textContent = "";
+  const body = {
+    origin: $("f-origin").value.trim().toUpperCase(),
+    destination: $("f-dest").value.trim().toUpperCase(),
+    departure_date: $("f-dep").value,
+    return_date: $("f-ret").value || null,
+  };
+  const { ok, status, json } = await api("POST", "/flights/search", body);
+  btn.disabled = false;
+  const box = $("flights"); box.innerHTML = "";
+  if (!ok) { $("flight-err").textContent = `HTTP ${status}\n` + JSON.stringify(json, null, 2); return; }
+  if (!json.offers.length) { box.innerHTML = `<span class="hint">오퍼 없음 — ${JSON.stringify(json.diagnostics)}</span>`; return; }
+  json.offers.forEach((o) => {
+    const el = document.createElement("div");
+    el.className = "flight";
+    el.innerHTML = `
+      <div>
+        <div>${o.validating_carrier} · ${o.offer_id}</div>
+        <div class="sub">fare_timestamp ${o.fare_timestamp} · ticketing_deadline ${o.ticketing_deadline}</div>
+      </div>
+      <div class="price">${o.total_price} ${o.currency}</div>`;
+    box.appendChild(el);
+  });
+  box.appendChild(raw("flights", json));
+};
+</script>
+</body>
+</html>
