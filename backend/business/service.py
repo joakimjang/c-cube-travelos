@@ -244,7 +244,17 @@ class BusinessService:
         if req:
             req.status = "BOOKED"
         await self.session.flush()
-        return {"proposal": proposal.reference, "bookings": results}
+
+        # raise the receivable schedule + supplier payable (ShareValue 정산/마감)
+        from backend.business.ops import OpsService
+
+        ledger = await OpsService(self.session).bill_proposal(proposal_id=proposal.id)
+        return {
+            "proposal": proposal.reference,
+            "bookings": results,
+            "ledger": [{"kind": e.kind, "direction": e.direction, "amount": str(e.amount)}
+                       for e in ledger],
+        }
 
     # ---- operation / settlement ------------------------------- #
     async def company_bookings(self, company_id: str) -> list[dict]:
@@ -296,27 +306,50 @@ class BusinessService:
     # ---- module map (ShareValue Smart BM ↔ spec §14) ----------- #
     @staticmethod
     def module_map() -> list[dict]:
-        # (group, module, implemented?, note)
+        """Mirrors the ShareValue Smart BM module groups
+        (docs/supplier-analysis/sharevalue.md). (group, module, implemented?, note)."""
         rows: list[tuple[str, str, bool, str]] = [
-            ("고객 관리", "Companies / 거래처", True, "companies table + per-account fare overrides"),
-            ("고객 관리", "Bulk customer import", False, ""),
-            ("예약·판매관리", "Requests", True, "travel_requests + keyword analysis"),
+            # 고객 관리
+            ("고객 관리", "Companies / 거래처", True, "companies + per-account fare overrides"),
+            ("고객 관리", "기존 고객/거래처 bulk import", True, "OpsService.import_companies (dedupe)"),
+            # 예약・판매관리
+            ("예약·판매관리", "Requests + AI analysis", True, "travel_requests + keyword analysis"),
             ("예약·판매관리", "Quotes / 견적", True, "quotes + quote_items with commercial breakdown"),
             ("예약·판매관리", "Proposals / 제안서", True, "proposals + approve -> booking"),
-            ("예약·판매관리", "변경요청 관리 (change requests)", False,
-             "state-machine CHANGE_REQUESTED lane (synthesis A5)"),
-            ("예약·판매관리", "고객문의 및 답변", False, ""),
-            ("전세기·단체", "Charter / group block", False,
-             "reuse ShareValue air group path (synthesis C3)"),
-            ("항공 BSP 관리", "발권/환불 DSR, BSP 빌링, ADM/ACM", False, "ShareValue Phase 4 + settlement"),
-            ("여행상품 판매관리", "Invoice + itinerary send", False, ""),
-            ("여행상품 판매관리", "Traveller insurance enrolment", False, ""),
+            ("예약·판매관리", "예약 관리 / 판매·환불", True, "BookingService; items carry booking refs"),
+            ("예약·판매관리", "변경요청 관리 (change requests)", True,
+             "ChangeRequest: open->price->approve/reject; state-machine CHANGE_REQUESTED lane (A5)"),
+            ("예약·판매관리", "고객문의 및 답변", True, "Inquiry: open -> answer -> close"),
+            ("예약·판매관리", "항공 예약 요청 관리", False, "needs ShareValue air (Phase 4)"),
+            # 여행상품 판매관리
+            ("여행상품 판매관리", "인보이스·일정표 발송", True,
+             "Document: generate INVOICE/ITINERARY/VOUCHER from the quote -> send"),
+            ("여행상품 판매관리", "여행자 보험 가입 관리", True,
+             "InsuranceEnrolment scaffold (STANDARD/PLUS/PREMIUM premium); real underwriting later"),
+            # 정산 / 마감  +  PG 결제·입출금  +  미수 / 미지급
             ("정산 / 마감", "Settlement summary", True, "supplier / customer / margin totals per account"),
-            ("정산 / 마감", "PG 결제 및 입출금", False, ""),
-            ("미수 / 미지급", "Receivables, commission payable", False, ""),
+            ("정산 / 마감", "정산서 생성/출력", True, "settlement_statement (per account, net position)"),
+            ("PG 결제·입출금", "결제·입출금 원장", True,
+             "LedgerEntry (DEPOSIT/BALANCE/REFUND/SUPPLIER_PAYMENT/COMMISSION); mock PG, real PG later"),
+            ("PG 결제·입출금", "PG 카드/가상계좌 연동", False, "real PG contract + webhook (later)"),
+            ("미수 / 미지급", "미수 (receivables)", True, "pending IN entries per account"),
+            ("미수 / 미지급", "지급 커미션 관리", True, "pending OUT COMMISSION entries per account"),
+            # 운임 및 메시지
+            ("운임·메시지", "운임 할인/할증", True, "CommercialRuleEngine + Company.fare_overrides"),
+            ("운임·메시지", "카카오 알림톡 / 이메일 템플릿", True,
+             "MessageTemplate: config + {placeholder} render; no live sender"),
+            # 홈페이지 관리
+            ("홈페이지 관리", "White-label config per client", True,
+             "Company.white_label (logo/color/terms/notice/FAQ)"),
+            ("홈페이지 관리", "배너/팝업/공지", False, "hosted-site CMS (later)"),
+            # 전세기 및 단체항공권
+            ("전세기·단체", "Charter / group block", False,
+             "reuse ShareValue air group path (synthesis C3) — needs air integration"),
+            # 항공 BSP 관리
+            ("항공 BSP 관리", "발권/환불 DSR", False, "ShareValue Phase 4"),
+            ("항공 BSP 관리", "BSP 빌링 · 증빙 · ADM/ACM", False, "ShareValue Phase 4 + settlement"),
+            # 기업고객 BTMS
             ("기업고객 BTMS", "Corporate portal + expense approval", False, "ShareValue BTMS (synthesis C2)"),
-            ("홈페이지 관리", "White-label config per client", False, ""),
-            ("운임·메시지", "Kakao 알림톡 / email templates", False, ""),
         ]
         return [
             {

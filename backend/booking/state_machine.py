@@ -3,6 +3,13 @@
     DRAFT -> PRICE_CHECK -> AVAILABLE -> BOOKING_PENDING -> CONFIRMED
           -> TICKETED / VOUCHER_ISSUED -> COMPLETED
 
+A confirmed booking can also enter the **change-request lane** (ShareValue
+Smart BM 변경요청 관리 — a first-class flow, distinct from cancellation;
+synthesis §A5):
+
+    CONFIRMED -> CHANGE_REQUESTED -> CHANGE_PRICED -> CONFIRMED   (re-confirm)
+                                 -> CHANGE_REJECTED -> CONFIRMED   (withdrawn)
+
 Any state can branch to a failure state. `is_confirmed_state` gates the rule
 "no UI may show 예약 확정 unless the backend has a confirmed supplier booking
 reference".
@@ -33,6 +40,11 @@ class BookingState(str, Enum):
     REFUND_PENDING = "REFUND_PENDING"
     REFUNDED = "REFUNDED"
 
+    # change-request lane (변경요청 관리) — distinct from cancellation
+    CHANGE_REQUESTED = "CHANGE_REQUESTED"
+    CHANGE_PRICED = "CHANGE_PRICED"
+    CHANGE_REJECTED = "CHANGE_REJECTED"
+
 
 _FAILURE_FROM_ACTIVE = {
     BookingState.PRICE_CHANGED,
@@ -60,9 +72,18 @@ _TRANSITIONS: dict[BookingState, set[BookingState]] = {
         BookingState.TICKETED,
         BookingState.VOUCHER_ISSUED,
         BookingState.CANCEL_REQUESTED,
+        BookingState.CHANGE_REQUESTED,
     },
-    BookingState.TICKETED: {BookingState.COMPLETED, BookingState.CANCEL_REQUESTED},
-    BookingState.VOUCHER_ISSUED: {BookingState.COMPLETED, BookingState.CANCEL_REQUESTED},
+    BookingState.TICKETED: {
+        BookingState.COMPLETED,
+        BookingState.CANCEL_REQUESTED,
+        BookingState.CHANGE_REQUESTED,
+    },
+    BookingState.VOUCHER_ISSUED: {
+        BookingState.COMPLETED,
+        BookingState.CANCEL_REQUESTED,
+        BookingState.CHANGE_REQUESTED,
+    },
     BookingState.COMPLETED: set(),
     # failure / cancellation lanes
     BookingState.PRICE_CHANGED: {BookingState.PRICE_CHECK, BookingState.CANCELLED},
@@ -73,6 +94,13 @@ _TRANSITIONS: dict[BookingState, set[BookingState]] = {
     BookingState.REFUND_PENDING: {BookingState.REFUNDED},
     BookingState.CANCELLED: {BookingState.REFUND_PENDING, BookingState.REFUNDED},
     BookingState.REFUNDED: set(),
+    # change-request lane — always lands back on CONFIRMED
+    BookingState.CHANGE_REQUESTED: {
+        BookingState.CHANGE_PRICED,
+        BookingState.CHANGE_REJECTED,
+    },
+    BookingState.CHANGE_PRICED: {BookingState.CONFIRMED, BookingState.CHANGE_REJECTED},
+    BookingState.CHANGE_REJECTED: {BookingState.CONFIRMED},
 }
 
 _CONFIRMED_STATES = {

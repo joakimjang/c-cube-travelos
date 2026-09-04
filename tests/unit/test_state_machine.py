@@ -49,3 +49,15 @@ def test_confirmed_states() -> None:
 def test_terminal_states_have_no_exits() -> None:
     assert not can_transition(BookingState.COMPLETED, BookingState.DRAFT)
     assert not can_transition(BookingState.REFUNDED, BookingState.CONFIRMED)
+
+
+def test_change_request_lane_returns_to_confirmed() -> None:
+    # 변경요청 관리 — distinct from cancellation, always re-confirms (synthesis §A5)
+    for start in (BookingState.CONFIRMED, BookingState.TICKETED, BookingState.VOUCHER_ISSUED):
+        assert can_transition(start, BookingState.CHANGE_REQUESTED)
+    assert can_transition(BookingState.CHANGE_REQUESTED, BookingState.CHANGE_PRICED)
+    assert can_transition(BookingState.CHANGE_PRICED, BookingState.CONFIRMED)
+    assert can_transition(BookingState.CHANGE_REQUESTED, BookingState.CHANGE_REJECTED)
+    assert can_transition(BookingState.CHANGE_REJECTED, BookingState.CONFIRMED)
+    # the change lane must not be a back door to cancellation
+    assert not can_transition(BookingState.CHANGE_REQUESTED, BookingState.CANCELLED)

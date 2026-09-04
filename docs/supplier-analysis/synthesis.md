@@ -211,6 +211,12 @@ The **admin dashboard we just built** (`/admin`) is the internal-ops view;
 Business needs the **agent-facing** version of many of the same panels
 (bookings, settlement, receivables) scoped to a corporate client.
 
+**Status (migration `0004`, `OpsService`):** ✅ 변경요청 관리, 고객문의 및 답변,
+인보이스·일정표·바우처, 여행자 보험, 결제·입출금 원장 + 미수 + 지급 커미션,
+정산서, 메시지 템플릿, white-label config, bulk import — all wired to the
+`/business` dashboard (Operations / Settlement / Templates tabs). ⏳ still need
+air: 항공 예약 요청, 전세기·단체, BSP DSR/빌링/ADM-ACM; and real PG + BTMS.
+
 ### C3. C-Cube SITE / DMC — `apps/site/`
 
 - ShareValue's **charter & group block** (전세기, 거래처 블록, 판매 탑승자목록)
@@ -233,8 +239,9 @@ Business needs the **agent-facing** version of many of the same panels
    reviews, pickup, itinerary expand, deposit note, Today timeline);
    ✅ C2 module map + workflow skeleton in `/business`.
 3. **Flight**: A4 (`direct_only`, `ticket_type`) — small, do with ShareValue Phase 4.
-4. **State machine**: A5 (change-request lane) — before any live booking;
-   also unblocks Business "변경요청 관리".
+4. **State machine**: A5 (change-request lane) — ✅ applied
+   (`CONFIRMED → CHANGE_REQUESTED → CHANGE_PRICED → CONFIRMED`); Business
+   "변경요청 관리" wired (`ChangeRequest` + `OpsService`, migration `0004`).
 5. **Commercial**: A6 (negotiated rates) — partially in (`Company.fare_overrides`);
    thread pax + corporate context through `BookingService` so quote and booking
    numbers reconcile.

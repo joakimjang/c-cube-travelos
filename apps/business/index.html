@@ -31,6 +31,7 @@
 
   section{display:none;}
   section.on{display:block;}
+  [hidden]{display:none!important;}
   h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:24px 0 10px;}
   h2:first-child{margin-top:0;}
 
@@ -76,8 +77,10 @@
 <div class="wrap">
   <nav id="nav">
     <a data-s="workflow" class="on">Workflow</a>
+    <a data-s="ops">Operations</a>
     <a data-s="companies">Companies</a>
     <a data-s="settlement">Settlement</a>
+    <a data-s="templates">Templates</a>
     <a data-s="modules">Module map</a>
   </nav>
   <main>
@@ -124,16 +127,80 @@
       <div id="w-out"></div>
     </section>
 
+    <section id="ops">
+      <h2>Back-office — 변경요청 · 인보이스 · 보험 · 결제 원장</h2>
+      <p class="muted" id="ops-ctx">Run the workflow first — Operations acts on the most recent proposal.</p>
+      <div id="ops-body" hidden>
+        <div class="panel">
+          <h2 style="margin-top:0">변경요청 관리 (change requests)</h2>
+          <div class="row">
+            <div><label>Kind</label><select id="cr-kind">
+              <option>DATE</option><option>PAX</option><option>PRODUCT</option><option>OTHER</option>
+            </select></div>
+            <div style="flex:2"><label>Detail</label><input id="cr-detail" placeholder="e.g. 8 → 10 travellers" /></div>
+          </div>
+          <button id="cr-open">Open change request</button>
+          <div style="overflow-x:auto"><table id="cr-table"></table></div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-top:0">인보이스 · 일정표 발송</h2>
+          <button class="ghost" data-doc="INVOICE">Generate invoice</button>
+          <button class="ghost" data-doc="ITINERARY">Generate itinerary</button>
+          <button class="ghost" data-doc="VOUCHER">Generate voucher</button>
+          <div style="overflow-x:auto"><table id="doc-table"></table></div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-top:0">여행자 보험 가입 관리</h2>
+          <div class="row">
+            <div style="flex:2"><label>Travellers (comma separated)</label>
+              <input id="ins-names" placeholder="Kim, Lee, Park" /></div>
+            <div><label>Plan</label><select id="ins-plan">
+              <option>STANDARD</option><option>PLUS</option><option>PREMIUM</option></select></div>
+          </div>
+          <button id="ins-enrol">Enrol</button>
+          <button class="ghost" id="ins-issue">Issue policies</button>
+          <div style="overflow-x:auto"><table id="ins-table"></table></div>
+        </div>
+
+        <div class="panel">
+          <h2 style="margin-top:0">결제·입출금 원장 (PG mock)</h2>
+          <div style="overflow-x:auto"><table id="ldg-table"></table></div>
+        </div>
+      </div>
+    </section>
+
     <section id="companies">
       <h2>Companies / 거래처</h2>
       <div style="overflow-x:auto"><table id="co-table"></table></div>
     </section>
 
     <section id="settlement">
-      <h2>Settlement summary</h2>
+      <h2>Settlement summary — all accounts</h2>
       <div class="kpi" id="settle-kpi"></div>
-      <p class="muted" style="margin-top:14px">Supplier / customer / margin totals across all quotes
-        (ShareValue Smart BM: 판매 정산 · 수익 관리). Per-account view via the Companies tab.</p>
+      <h2>Per-account statement (정산서)</h2>
+      <div class="row"><div><label>Account</label><select id="st-company"></select></div></div>
+      <div id="st-body"></div>
+    </section>
+
+    <section id="templates">
+      <h2>카카오 알림톡 / 이메일 템플릿</h2>
+      <p class="muted">Config surface only — no live sender. <code>{placeholder}</code> tokens
+        are filled at render time.</p>
+      <div class="panel">
+        <div class="row">
+          <div><label>Code</label><input id="tpl-code" value="quote_ready" /></div>
+          <div><label>Channel</label><select id="tpl-channel">
+            <option>EMAIL</option><option>KAKAO_ALIMTALK</option><option>SMS</option></select></div>
+        </div>
+        <label>Subject (optional)</label><input id="tpl-subject" />
+        <label>Body</label><textarea id="tpl-body">[{company}] 견적 {quote_ref} 준비 완료</textarea>
+        <button id="tpl-save">Save template</button>
+        <button class="ghost" id="tpl-render">Preview render</button>
+        <div id="tpl-preview"></div>
+      </div>
+      <div style="overflow-x:auto"><table id="tpl-table"></table></div>
     </section>
 
     <section id="modules">
@@ -155,11 +222,15 @@ const api = (m,p,b)=>fetch("/business/api/"+p,{
   if(!r.ok && r.status!==201){ const e=new Error(p+" "+r.status); e.payload=j; throw e; } return j; });
 const esc = (s)=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 
+const state = { proposalId:null, proposalRef:null, companyId:null };
+
 document.querySelectorAll("#nav a").forEach(a=>a.onclick=()=>{
   document.querySelectorAll("#nav a").forEach(x=>x.classList.toggle("on",x===a));
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===a.dataset.s));
   if(a.dataset.s==="companies") loadCompanies();
-  if(a.dataset.s==="settlement") loadSettlement();
+  if(a.dataset.s==="settlement"){ loadSettlement(); loadStatementPicker(); }
+  if(a.dataset.s==="ops") loadOps();
+  if(a.dataset.s==="templates") loadTemplates();
 });
 
 const d = new Date(); d.setDate(d.getDate()+35); if(d.getDay()===1) d.setDate(d.getDate()+1);
@@ -252,6 +323,7 @@ $("#w-run").onclick = async () => {
       api("GET",`settlement?company_id=${companyId}`),
     ]);
 
+    state.proposalId = proposal.id; state.proposalRef = proposal.reference; state.companyId = companyId;
     render(req, quote, proposal, approved, bookings.bookings, settle);
     await loadCompanies(); await loadSettlement();
   }catch(e){
@@ -311,6 +383,152 @@ function render(req, quote, proposal, approved, bookings, settle){
       </div>
     </div>`;
 }
+
+// ---- Operations (acts on state.proposalId) --------------------------------
+function opsReady(){
+  const ok = !!state.proposalId;
+  $("#ops-body").hidden = !ok;
+  $("#ops-ctx").textContent = ok
+    ? `Proposal ${state.proposalRef} · company ${state.companyId}`
+    : "Run the workflow first — Operations acts on the most recent proposal.";
+  return ok;
+}
+async function loadOps(){
+  if(!opsReady()) return;
+  await Promise.all([loadChanges(), loadDocs(), loadInsurance(), loadLedger()]);
+}
+async function loadChanges(){
+  const {change_requests} = await api("GET",`proposals/${state.proposalId}/changes`);
+  $("#cr-table").innerHTML = `<tr><th>Ref</th><th>Kind</th><th>Detail</th><th>Δ</th><th>Status</th><th></th></tr>` +
+    (change_requests.map(c=>`<tr>
+      <td class="mono">${esc(c.reference)}</td><td>${esc(c.kind)}</td>
+      <td>${esc(c.detail||"—")}</td><td>${c.currency} ${esc(c.price_delta)}</td>
+      <td><span class="pill ${c.status==='APPLIED'?'ok':c.status==='REJECTED'?'mut':'plan'}">${esc(c.status)}</span></td>
+      <td>${c.status==='REQUESTED'
+          ? `<button class="ghost cr-price" data-id="${c.id}">Price</button>`
+          : c.status==='PRICED'
+          ? `<button class="ghost cr-ok" data-id="${c.id}">Approve</button>
+             <button class="ghost cr-no" data-id="${c.id}">Reject</button>` : ""}</td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">none</td></tr>`);
+  $("#cr-table").querySelectorAll(".cr-price").forEach(b=>b.onclick=async()=>{
+    const d = prompt("Price delta (+ charge / - refund):","0"); if(d===null) return;
+    await api("POST",`changes/${b.dataset.id}/price`,{price_delta:Number(d)}); loadOps();
+  });
+  $("#cr-table").querySelectorAll(".cr-ok").forEach(b=>b.onclick=async()=>{
+    await api("POST",`changes/${b.dataset.id}/resolve`,{approve:true}); loadOps(); loadSettlement();
+  });
+  $("#cr-table").querySelectorAll(".cr-no").forEach(b=>b.onclick=async()=>{
+    await api("POST",`changes/${b.dataset.id}/resolve`,{approve:false}); loadOps();
+  });
+}
+$("#cr-open").onclick = async () => {
+  if(!opsReady()) return;
+  await api("POST",`proposals/${state.proposalId}/changes`,
+    {kind:$("#cr-kind").value, detail:$("#cr-detail").value||null});
+  $("#cr-detail").value = ""; loadChanges();
+};
+async function loadDocs(){
+  const {documents} = await api("GET",`proposals/${state.proposalId}/documents`);
+  $("#doc-table").innerHTML = `<tr><th>Ref</th><th>Kind</th><th>Status</th><th>Channel</th><th></th></tr>` +
+    (documents.map(d=>`<tr>
+      <td class="mono">${esc(d.reference)}</td><td>${esc(d.kind)}</td>
+      <td><span class="pill ${d.status==='SENT'?'ok':'plan'}">${esc(d.status)}</span></td>
+      <td>${esc(d.channel||"—")}</td>
+      <td>${d.status==='DRAFT'?`<button class="ghost doc-send" data-id="${d.id}">Send</button>`:""}</td>
+    </tr>`).join("") || `<tr><td colspan="5" class="muted">none</td></tr>`);
+  $("#doc-table").querySelectorAll(".doc-send").forEach(b=>b.onclick=async()=>{
+    await api("POST",`documents/${b.dataset.id}/send`,{channel:"EMAIL"}); loadDocs();
+  });
+}
+document.querySelectorAll("[data-doc]").forEach(b=>b.onclick=async()=>{
+  if(!opsReady()) return;
+  await api("POST",`proposals/${state.proposalId}/documents`,{kind:b.dataset.doc}); loadDocs();
+});
+async function loadInsurance(){
+  const {enrolments} = await api("GET",`proposals/${state.proposalId}/insurance`);
+  $("#ins-table").innerHTML = `<tr><th>Traveller</th><th>Plan</th><th>Premium</th><th>Policy</th><th>Status</th></tr>` +
+    (enrolments.map(r=>`<tr><td>${esc(r.traveller_name)}</td><td>${esc(r.plan)}</td>
+      <td>${r.currency} ${esc(r.premium)}</td><td class="mono">${esc(r.policy_no||"—")}</td>
+      <td><span class="pill ${r.status==='ISSUED'?'ok':'plan'}">${esc(r.status)}</span></td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">none</td></tr>`);
+}
+$("#ins-enrol").onclick = async () => {
+  if(!opsReady()) return;
+  const names = $("#ins-names").value.split(",").map(s=>s.trim()).filter(Boolean);
+  if(!names.length) return;
+  await api("POST",`proposals/${state.proposalId}/insurance`,{travellers:names, plan:$("#ins-plan").value});
+  $("#ins-names").value=""; loadInsurance();
+};
+$("#ins-issue").onclick = async () => {
+  if(!opsReady()) return;
+  await api("POST",`proposals/${state.proposalId}/insurance/issue`); loadInsurance();
+};
+async function loadLedger(){
+  const {ledger} = await api("GET",`proposals/${state.proposalId}/ledger`);
+  $("#ldg-table").innerHTML = `<tr><th>Ref</th><th>Kind</th><th>Dir</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr>` +
+    (ledger.map(e=>`<tr>
+      <td class="mono">${esc(e.reference)}</td><td>${esc(e.kind)}</td>
+      <td>${e.direction==='IN'?'▲ IN':'▼ OUT'}</td><td>${e.currency} ${esc(e.amount)}</td>
+      <td>${esc(e.method)}</td>
+      <td><span class="pill ${e.status==='COMPLETED'?'ok':'plan'}">${esc(e.status)}</span></td>
+      <td>${e.status==='PENDING'?`<button class="ghost ldg-s" data-id="${e.id}">Settle</button>`:""}</td>
+    </tr>`).join("") || `<tr><td colspan="7" class="muted">none — approve a proposal to raise the schedule</td></tr>`);
+  $("#ldg-table").querySelectorAll(".ldg-s").forEach(b=>b.onclick=async()=>{
+    await api("POST",`ledger/${b.dataset.id}/settle`); loadLedger(); loadSettlement();
+  });
+}
+
+// ---- Settlement per-account statement -------------------------------------
+async function loadStatementPicker(){
+  const {companies} = await api("GET","companies");
+  const sel = $("#st-company");
+  sel.innerHTML = `<option value="">— select —</option>` +
+    companies.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  sel.onchange = () => sel.value ? loadStatement(sel.value) : ($("#st-body").innerHTML="");
+  if(state.companyId){ sel.value = state.companyId; loadStatement(state.companyId); }
+}
+async function loadStatement(companyId){
+  const s = await api("GET",`companies/${companyId}/statement`);
+  $("#st-body").innerHTML = `
+    <div class="kpi">
+      ${[["Quotes",s.quotes],["Customer","$"+s.customer_total],["Supplier","$"+s.supplier_total],
+         ["Margin","$"+s.margin_total],["미수 outstanding","$"+s.receivable.outstanding],
+         ["Received","$"+s.receivable.received],["Supplier payable","$"+s.payable.supplier_payable],
+         ["Commission payable","$"+s.payable.commission_payable],["Net position","$"+s.net_position]]
+        .map(([l,v])=>`<div class="k"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("")}
+    </div>
+    <p class="muted" style="margin-top:10px">Issued ${esc(s.issued_at)} · ShareValue Smart BM: 정산서 생성/출력</p>`;
+}
+
+// ---- Templates -----------------------------------------------------------
+async function loadTemplates(){
+  const {templates} = await api("GET","templates");
+  $("#tpl-table").innerHTML = `<tr><th>Code</th><th>Channel</th><th>Subject</th><th>Body</th><th>Scope</th></tr>` +
+    (templates.map(t=>`<tr><td class="mono">${esc(t.code)}</td><td>${esc(t.channel)}</td>
+      <td>${esc(t.subject||"—")}</td><td class="muted">${esc(t.body)}</td>
+      <td>${t.company_id?"account":"default"}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">none yet</td></tr>`);
+}
+$("#tpl-save").onclick = async () => {
+  await api("POST","templates",{
+    code:$("#tpl-code").value, channel:$("#tpl-channel").value,
+    subject:$("#tpl-subject").value||null, body:$("#tpl-body").value,
+  });
+  loadTemplates();
+};
+$("#tpl-render").onclick = async () => {
+  try{
+    const r = await api("POST","templates/render",{
+      code:$("#tpl-code").value,
+      context:{company:"Acme Corp", quote_ref:"QUO-1234", proposal_ref:"PRP-9999",
+        destination:"Istanbul", currency:"USD", customer_total:"12,400", booking_refs:"BK-1,BK-2",
+        change_ref:"CHG-1", price_delta:"450"},
+    });
+    $("#tpl-preview").innerHTML = `<div class="panel" style="margin-top:12px">
+      <div class="muted">${esc(r.channel)}${r.subject?" · "+esc(r.subject):""}</div>
+      <pre>${esc(r.body)}</pre></div>`;
+  }catch(e){ $("#tpl-preview").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
 
 loadCompanies();
 loadModules();

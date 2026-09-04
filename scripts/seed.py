@@ -76,8 +76,12 @@ async def _seed() -> None:
 
         content_counts = await ContentService(session=s).seed()
 
+        from backend.business.ops import OpsService
+
+        templates = await OpsService(session=s).seed_default_templates()
+
         await s.commit()
-    print(f"seed complete — content: {content_counts}")
+    print(f"seed complete — content: {content_counts}, message templates: {templates}")
 
 
 if __name__ == "__main__":
