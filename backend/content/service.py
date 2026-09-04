@@ -14,11 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.content import fixtures as fx
 from backend.content.models import (
+    AskResponse,
     DocentNote,
     GuideTopic,
     LocalGuide,
     PointOfInterest,
 )
+from backend.content.qa import answer_photo, answer_question
 from database.models import DocentNoteRecord, LocalGuideRecord, PointOfInterestRecord
 
 
@@ -94,6 +96,48 @@ class ContentService:
             )
             found.update(rows)
         return sorted(found)
+
+    # ---- ask the docent (grounded Q&A) ------------------------ #
+    async def ask(
+        self,
+        question: str,
+        *,
+        poi_ref: str | None = None,
+        city: str | None = None,
+        locale: str = "en",
+    ) -> AskResponse:
+        note = await self.get_docent_note(poi_ref, locale) if poi_ref else None
+        poi = await self.get_poi(poi_ref) if poi_ref else None
+        the_city = city or (poi.city if poi else None)
+        guides: list[LocalGuide] = []
+        if the_city:
+            for topic_name in await self.guide_topics(the_city):
+                g = await self.get_local_guide(the_city, GuideTopic(topic_name), locale)
+                if g is not None:
+                    guides.append(g)
+        return answer_question(question, note=note, guides=guides, poi=poi)
+
+    async def ask_photo(
+        self,
+        *,
+        poi_ref: str | None = None,
+        city: str | None = None,
+        locale: str = "en",
+        caption: str | None = None,
+    ) -> AskResponse:
+        """Answer a traveller's uploaded photo. The image bytes are validated at
+        the route; here we ground the reply in the docent context (spec §12).
+        """
+        note = await self.get_docent_note(poi_ref, locale) if poi_ref else None
+        poi = await self.get_poi(poi_ref) if poi_ref else None
+        the_city = city or (poi.city if poi else None)
+        guides: list[LocalGuide] = []
+        if the_city:
+            for topic_name in await self.guide_topics(the_city):
+                g = await self.get_local_guide(the_city, GuideTopic(topic_name), locale)
+                if g is not None:
+                    guides.append(g)
+        return answer_photo(note=note, guides=guides, poi=poi, caption=caption)
 
     # ---- companion helper: enrich a journey with docent hooks ---- #
     async def docent_hooks_for_products(self, product_ids: list[str]) -> dict[str, str]:

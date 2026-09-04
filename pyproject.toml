@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
+    "python-multipart>=0.0.18",
     "uvicorn[standard]>=0.32",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
@@ -69,8 +70,10 @@ known-first-party = ["backend", "integrations", "database", "scripts", "tests"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 "database/migrations/versions/*" = ["E501"]
-# content fixtures + their tests carry real Turkish / place names (dotless ı etc.)
+# content fixtures + their tests carry real Turkish / place names (dotless ı etc.);
+# qa.py handles CJK sentence punctuation (。！？) on purpose
 "backend/content/fixtures.py" = ["RUF001"]
+"backend/content/qa.py" = ["RUF001"]
 "tests/integration/test_content.py" = ["RUF001"]
 
 [tool.mypy]

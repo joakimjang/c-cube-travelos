@@ -37,6 +37,46 @@ async def test_service_fixture_mode_no_session() -> None:
     assert hooks == {"travelshop:TS-IST-001": "poi:istanbul:hagia-sophia"}
 
 
+async def test_ask_retrieval_ranks_and_attributes() -> None:
+    from backend.content.models import GuideTopic
+    from backend.content.qa import answer_question
+
+    note = next(d for d in DOCENT_NOTES if d.poi_ref == "poi:istanbul:hagia-sophia")
+    res = answer_question("what is the dome made to look like?", note=note, guides=[], poi=None)
+    assert res.answer and "dome" in res.answer.lower()
+    assert res.passages and all(p.source for p in res.passages)
+    assert res.is_scaffold is True
+
+    # no signal -> no answer, no hallucination
+    empty = answer_question("unrelated gibberish xyzzy", note=note, guides=[], poi=None)
+    assert empty.answer is None
+
+    # guide-only path
+    svc = ContentService(session=None)
+    guide = await svc.get_local_guide("istanbul", GuideTopic.FOOD)
+    res2 = answer_question("how do locals eat kebab?", note=None, guides=[guide], poi=None)
+    assert res2.passages and res2.passages[0].kind == "guide"
+
+
+def test_answer_photo_is_grounded_and_attributed() -> None:
+    from backend.content.qa import answer_photo
+
+    note = next(d for d in DOCENT_NOTES if d.poi_ref == "poi:istanbul:hagia-sophia")
+    poi = next(p for p in POIS if p.ref == "poi:istanbul:hagia-sophia")
+
+    res = answer_photo(note=note, guides=[], poi=poi)
+    assert res.mode == "photo"
+    assert res.subject == poi.name
+    assert res.is_scaffold is True
+    assert res.answer and res.passages
+    assert all(p.source for p in res.passages)  # nothing unattributed (§12)
+
+    # a typed caption steers the retrieval
+    steered = answer_photo(note=note, guides=[], poi=poi, caption="what about the dome?")
+    assert steered.mode == "photo"
+    assert "dome" in steered.answer.lower()
+
+
 async def test_seed_is_idempotent(db_session) -> None:
     svc = ContentService(session=db_session)
     first = await svc.seed()

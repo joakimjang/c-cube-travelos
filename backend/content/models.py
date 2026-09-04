@@ -115,3 +115,35 @@ class LocalGuide(BaseModel):
     intro: str | None = None
     entries: list[GuideEntry] = Field(default_factory=list)
     is_scaffold: bool = True
+
+
+# --------------------------------------------------------------------------- #
+# "Ask the docent" — grounded Q&A (spec §12: never invent, always attribute)
+# --------------------------------------------------------------------------- #
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    poi_ref: str | None = None
+    city: str | None = None
+    locale: str = "en"
+
+
+class AnswerPassage(BaseModel):
+    text: str
+    source: str = Field(description="which content item this came from")
+    kind: str = Field(description="docent | highlight | dont_miss | guide | review | poi")
+
+
+class AskResponse(BaseModel):
+    question: str
+    #: scaffold: the best-matching passage, verbatim. The LLM synthesis that
+    #: composes an answer FROM `passages` is a later seam (TODO: VERIFY_EXTERNAL_API).
+    answer: str | None = None
+    passages: list[AnswerPassage] = Field(default_factory=list)
+    followups: list[str] = Field(default_factory=list)
+    #: "text" for a typed/spoken question, "photo" for an uploaded picture
+    mode: str = "text"
+    #: what the picture most likely shows (scaffold: inferred from the current
+    #: docent context, not from the pixels — vision is a later seam)
+    subject: str | None = None
+    #: True while retrieval is keyword-based and no LLM composes the answer
+    is_scaffold: bool = True

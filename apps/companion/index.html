@@ -189,6 +189,28 @@
   .quote{font-size:13px;font-style:italic;border-left:2px solid var(--line);padding-left:10px;margin:6px 0;color:#333;}
   .src{font-size:11px;color:var(--muted);margin-top:4px;}
 
+  /* ask the docent */
+  .ask{border:1px solid var(--ink);margin-top:22px;padding:14px;}
+  .ask-h{font-weight:800;font-size:14px;margin-bottom:10px;}
+  .ask-row{display:flex;gap:6px;}
+  .ask-row input{flex:1;border:1px solid var(--line);padding:9px 10px;font:inherit;}
+  .ask-row{flex-wrap:wrap;}
+  .ask-mic,.ask-cam,.ask-go{border:0;font:inherit;font-weight:800;cursor:pointer;padding:0 10px;height:38px;}
+  .ask-mic,.ask-cam{background:var(--wash);border:1px solid var(--line);width:40px;padding:0;font-size:15px;}
+  .ask-mic.rec{background:var(--red);color:#fff;border-color:var(--red);}
+  .ask-go{background:var(--ink);color:#fff;white-space:nowrap;flex:1;min-width:88px;}
+  .ask-go:disabled,.ask-cam:disabled{opacity:.5;}
+  .ask-thumb{margin-top:10px;border:1px solid var(--line);}
+  .ask-thumb img{display:block;width:100%;max-height:200px;object-fit:cover;}
+  .ask-subj{font-size:12px;font-weight:700;margin:10px 0 2px;}
+  .ask-a{background:var(--wash);border:1px solid var(--line);padding:12px;margin-top:12px;}
+  .ask-a-t{font-size:14px;line-height:1.6;}
+  .ask-speak{border:0;background:none;cursor:pointer;font-size:14px;margin-left:6px;}
+  .ask-more{margin-top:10px;}
+  .ask-p{font-size:12px;color:#444;margin:4px 0;}
+  .ask-fu{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .ask-fu .chip2{font-size:12px;font-weight:500;border-color:var(--line);}
+
   .err{color:var(--red);font-size:12px;margin-top:12px;white-space:pre-wrap;}
   .back{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:0;float:right;}
   .devtag{position:fixed;top:6px;left:6px;font-size:10px;background:#1a1a1a;color:#fff;padding:3px 7px;
@@ -705,7 +727,10 @@ V.docent = async () => {
       길라잡이 · ${city}</h2>
     <div class="chips2" id="guide-topics"></div>
     <div id="guide-body"></div>
+
+    ${askWidget()}
   `, "DOCENT");
+  wireAsk({ city });
 
   // POI list
   try{
@@ -789,8 +814,126 @@ V.docentNote = async (poiRef, name) => {
       ${n.review_excerpts.map(r=>`<div class="quote">"${r.text}"<div class="src">— ${r.source||"traveller"}${r.rating?" · ★"+r.rating:""}</div></div>`).join("")}` : ""}
     ${(n.sources||[]).length ? `<div class="src" style="margin-top:16px">
       ${n.sources.map(s=>`출처: ${s.text} — ${s.source}`).join("<br/>")}</div>` : ""}
+    ${askWidget({ poiRef, city: n.city || S.destination })}
   `, "DOCENT");
+  wireAsk({ poiRef, city: n.city || S.destination });
 };
+
+// ---- "궁금하신 것은 무엇이든 물어보세요" ------------------------------
+function askWidget(){
+  const sr = ("webkitSpeechRecognition" in window) || ("SpeechRecognition" in window);
+  return `
+    <div class="ask" id="askbox">
+      <div class="ask-h">궁금하신 것은 무엇이든 물어보세요</div>
+      <div class="ask-row">
+        <input id="ask-in" placeholder="예: 갤러리는 어떻게 올라가요?" />
+        ${sr ? `<button class="ask-mic" id="ask-mic" title="음성으로 질문">🎤</button>` : ""}
+        <button class="ask-cam" id="ask-cam" title="사진으로 질문">📷</button>
+        <button class="ask-go" id="ask-go">물어보기</button>
+      </div>
+      <input type="file" id="ask-file" accept="image/*" capture="environment" hidden />
+      <div class="hint">사진을 올리면 그 자리에서 여행자들이 궁금해하는 내용을 찾아드려요.${sr ? "" : " (이 브라우저는 음성 입력은 지원하지 않아요.)"}</div>
+      <div id="ask-out"></div>
+    </div>`;
+}
+
+function wireAsk(ctx){
+  const inp = $("#ask-in"), out = $("#ask-out"), go = $("#ask-go"), mic = $("#ask-mic");
+  const cam = $("#ask-cam"), file = $("#ask-file");
+  const submit = async () => {
+    const q = inp.value.trim();
+    if(!q) return;
+    out.innerHTML = `<span class="hint">찾아보는 중…</span>`;
+    go.disabled = true;
+    try{
+      const res = await api("POST", "/content/ask", {
+        question: q, poi_ref: ctx.poiRef || null, city: ctx.city || null, locale: "ko",
+      });
+      renderAnswer(out, res);
+    }catch(e){ out.innerHTML = `<div class="err">${e.message}</div>`; }
+    finally{ go.disabled = false; }
+  };
+  go.onclick = submit;
+  inp.onkeydown = (e) => { if(e.key === "Enter") submit(); };
+
+  if(cam && file){
+    cam.onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files[0];
+      if(!f) return;
+      if(f.size > 8 * 1024 * 1024){
+        out.innerHTML = `<div class="err">사진이 너무 커요 (최대 8MB). 더 작은 사진으로 올려주세요.</div>`;
+        file.value = ""; return;
+      }
+      const thumb = URL.createObjectURL(f);
+      out.innerHTML = `<div class="ask-thumb"><img src="${thumb}" alt="올린 사진"/></div>
+        <span class="hint">사진 속에서 궁금할 만한 걸 찾는 중…</span>`;
+      go.disabled = true; cam.disabled = true;
+      try{
+        const fd = new FormData();
+        fd.append("image", f);
+        if(ctx.poiRef) fd.append("poi_ref", ctx.poiRef);
+        if(ctx.city) fd.append("city", ctx.city);
+        if(inp.value.trim()) fd.append("caption", inp.value.trim());
+        fd.append("locale", "ko");
+        const r = await fetch("/content/ask/photo", { method:"POST", body: fd });
+        const res = await r.json();
+        if(!r.ok) throw new Error(res.detail || ("HTTP " + r.status));
+        renderAnswer(out, res, thumb);
+      }catch(e){ out.innerHTML = `<div class="err">${e.message}</div>`; }
+      finally{ go.disabled = false; cam.disabled = false; file.value = ""; }
+    };
+  }
+
+  if(mic){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    mic.onclick = () => {
+      const r = new SR(); r.lang = "ko-KR"; r.interimResults = false; r.maxAlternatives = 1;
+      mic.classList.add("rec"); mic.textContent = "●";
+      r.onresult = (e) => { inp.value = e.results[0][0].transcript; submit(); };
+      r.onerror = () => { out.innerHTML = `<div class="hint">음성을 못 알아들었어요. 다시 시도하거나 텍스트로 물어보세요.</div>`; };
+      r.onend = () => { mic.classList.remove("rec"); mic.textContent = "🎤"; };
+      r.start();
+    };
+  }
+}
+
+function renderAnswer(out, res, thumb){
+  const isPhoto = res.mode === "photo";
+  const speak = () => {
+    if(!("speechSynthesis" in window)) return;
+    const u = new SpeechSynthesisUtterance(res.answer || "");
+    u.lang = /[가-힣]/.test(res.answer||"") ? "ko-KR" : "en-US";
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  };
+  const thumbHtml = thumb ? `<div class="ask-thumb"><img src="${thumb}" alt="올린 사진"/></div>` : "";
+  if(!res.answer){
+    out.innerHTML = thumbHtml + `<div class="ask-a">${isPhoto
+      ? "이 자리에 대한 해설이 아직 준비되지 않았어요. 궁금한 걸 직접 물어봐 주세요."
+      : "관련된 내용을 찾지 못했어요. 다르게 물어봐 주세요."}</div>`;
+    return;
+  }
+  const disclaimer = isPhoto
+    ? "※ 데모: 사진 인식은 준비 중이라, 지금 계신 곳에서 여행자들이 자주 궁금해하는 내용을 보여드려요."
+    : "※ 데모: 관련 문장을 그대로 인용해요. 실제로는 AI가 종합해 답합니다.";
+  out.innerHTML = thumbHtml + `
+    ${isPhoto && res.subject ? `<div class="ask-subj">📍 ${res.subject} — 여행자들이 궁금해하는 것</div>` : ""}
+    <div class="ask-a">
+      <div class="ask-a-t">${res.answer}
+        ${("speechSynthesis" in window) ? `<button class="ask-speak" id="ask-speak">🔊</button>` : ""}</div>
+      ${res.passages.length > 1 ? `<div class="ask-more">${isPhoto ? "이런 것도 있어요" : "관련 내용"}
+        ${res.passages.slice(1).map(p=>`<div class="ask-p">· ${p.text} <span class="src">— ${p.source}</span></div>`).join("")}
+      </div>` : ""}
+      ${res.passages[0] ? `<div class="src">출처: ${res.passages[0].source}</div>` : ""}
+      ${res.is_scaffold ? `<div class="src">${disclaimer}</div>` : ""}
+    </div>
+    ${res.followups.length ? `<div class="ask-fu">${res.followups.map(f=>
+      `<button class="chip2" data-q="${f.replace(/"/g,'&quot;')}">${f}</button>`).join("")}</div>` : ""}`;
+  const sp = $("#ask-speak"); if(sp) sp.onclick = speak;
+  out.querySelectorAll(".ask-fu .chip2").forEach(b=>{
+    b.onclick = () => { $("#ask-in").value = b.dataset.q; $("#ask-go").click(); };
+  });
+}
 
 // health chip in the dev tag
 fetch("/health").then(r=>r.json()).then(h=>{

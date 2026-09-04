@@ -22,6 +22,18 @@ ingestion / curation / TTS is a later phase.
 - `GET /content/docent/{poi_ref}?locale=en` (falls back to `en`)
 - `GET /content/cities/{city}/guide/topics`
 - `GET /content/cities/{city}/guide/{topic}?locale=en`
+- `POST /content/ask` — grounded Q&A. `{question, poi_ref?, city?, locale}` →
+  best-matching **verbatim, attributed** passages from the docent note +
+  길라잡이 (`qa.answer_question`; keyword retrieval + a small KO→EN term
+  bridge). Never paraphrases or invents (§12); the LLM that composes an
+  answer *from* the passages is a later seam.
+- `POST /content/ask/photo` — `multipart/form-data`: `image` + optional
+  `poi_ref` / `city` / `caption` / `locale`. A traveller uploads a picture of
+  what's in front of them; we surface what visitors here most often wonder
+  about (highlights, "don't miss", best vantage), grounded and attributed.
+  **SCAFFOLD:** the image is validated (type / 8 MB / magic bytes) then
+  discarded — the vision step that identifies the subject and answers about
+  *it* is the later seam. A typed `caption` steers the retrieval.
 
 ## Journey wiring
 
