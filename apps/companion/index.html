@@ -159,11 +159,35 @@
   .grid3 .s{font-size:11px;color:var(--muted);}
 
   .tabbar{display:flex;border-top:1px solid var(--ink);}
-  .tabbar button{flex:1;background:var(--paper);border:0;padding:10px 4px;font:inherit;cursor:pointer;text-align:left;padding-left:14px;}
+  .tabbar button{flex:1;background:var(--paper);border:0;padding:10px 4px 10px 10px;font:inherit;cursor:pointer;text-align:left;}
   .tabbar button.on{background:var(--ink);color:#fff;}
-  .tabbar .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;display:block;}
+  .tabbar .k{font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;display:block;}
   .tabbar .s{font-size:10px;color:var(--muted);}
   .tabbar button.on .s{color:#bbb;}
+
+  /* docent / 길라잡이 */
+  .poi{border:1px solid var(--line);padding:12px 14px;margin-top:10px;background:var(--wash);cursor:pointer;
+    display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .poi .t{font-weight:800;}
+  .poi .m{font-size:12px;color:var(--muted);margin-top:2px;}
+  .poi .go{color:var(--red);font-weight:800;}
+  .chips2{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;}
+  .chip2{font-size:12px;font-weight:700;padding:6px 12px;border:1px solid var(--ink);cursor:pointer;}
+  .chip2.on{background:var(--ink);color:#fff;}
+  .gentry{border-left:3px solid var(--red);padding:8px 0 8px 12px;margin:10px 0;}
+  .gentry .gt{font-weight:800;}
+  .gentry .gb{font-size:13px;margin:3px 0;}
+  .gentry .tip{font-size:12px;color:var(--muted);}
+  .audio{display:flex;align-items:center;gap:10px;border:1px solid var(--line);padding:10px 12px;margin:12px 0;
+    font-size:12px;color:var(--muted);}
+  .audio .play{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:flex;
+    align-items:center;justify-content:center;font-size:12px;flex:none;}
+  .script{font-size:14px;line-height:1.7;margin:12px 0;}
+  .vcap{font-size:12px;color:var(--red);font-weight:700;margin-top:6px;}
+  .vshot{height:150px;background:repeating-linear-gradient(135deg,#e7e1da 0 12px,#efeae4 12px 24px);
+    display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;}
+  .quote{font-size:13px;font-style:italic;border-left:2px solid var(--line);padding-left:10px;margin:6px 0;color:#333;}
+  .src{font-size:11px;color:var(--muted);margin-top:4px;}
 
   .err{color:var(--red);font-size:12px;margin-top:12px;white-space:pre-wrap;}
   .back{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:0;float:right;}
@@ -184,6 +208,7 @@
     <button data-go="booked" class="on"><span class="k">Home</span><span class="s">홈</span></button>
     <button data-go="journey"><span class="k">Journey</span><span class="s">내 여행</span></button>
     <button data-go="today"><span class="k">Today</span><span class="s">오늘</span></button>
+    <button data-go="docent"><span class="k">Docent</span><span class="s">도슨트</span></button>
     <button onclick="alert('AI 도움 — 추후 시나리오')"><span class="k">AI</span><span class="s">도움</span></button>
   </div>
 </div>
@@ -218,6 +243,7 @@ const PACE_BY_COMP = {solo:["Packed","하루 여러 곳","High","하루 8km+","S
 const main = document.getElementById("main");
 const tabbar = document.getElementById("tabbar");
 const setName = (n) => document.getElementById("scr-name").textContent = n;
+const $ = (sel) => document.querySelector(sel);
 
 function screen(html, name){
   setName(name || "");
@@ -644,9 +670,127 @@ tabbar.querySelectorAll("button[data-go]").forEach(b=>{
     const k = b.dataset.go;
     if(k==="booked") V.booked();
     else if(k==="today") V.today();
+    else if(k==="docent") V.docent();
     else if(k==="journey"){ if(S.proposal) V.review(); }
   };
 });
+
+// ---- Docent / 길라잡이 --------------------------------------------------
+function journeyPois(){
+  const seen = new Set(); const out = [];
+  ((S.proposal && S.proposal.items) || []).forEach(it => {
+    if(it.docent_poi_ref && !seen.has(it.docent_poi_ref)){
+      seen.add(it.docent_poi_ref);
+      out.push({ ref: it.docent_poi_ref, title: it.title, day: it.day });
+    }
+  });
+  return out;
+}
+
+V.docent = async () => {
+  setTab("docent");
+  const city = S.destination || "Istanbul";
+  const jp = journeyPois();
+  screen(`
+    <div class="kicker">My Docent / Guide</div>
+    <h1 class="sm">도슨트 &amp; 길라잡이</h1>
+    <p class="sub">가는 곳마다 전문 도슨트 해설, 그리고 쇼핑·음식·에티켓 길라잡이.
+      <span style="color:var(--red)">데모 콘텐츠</span></p>
+
+    <h2 style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:18px 0 4px">
+      ${jp.length ? "여정 속 도슨트" : "이 도시의 도슨트"}</h2>
+    <div id="poi-list"><span class="hint">불러오는 중…</span></div>
+
+    <h2 style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:22px 0 4px">
+      길라잡이 · ${city}</h2>
+    <div class="chips2" id="guide-topics"></div>
+    <div id="guide-body"></div>
+  `, "DOCENT");
+
+  // POI list
+  try{
+    let pois = jp;
+    if(!pois.length){
+      const list = await api("GET", `/content/cities/${encodeURIComponent(city)}/pois`);
+      pois = list.map(p => ({ ref: p.ref, title: p.name, m: p.summary }));
+    }
+    $("#poi-list").innerHTML = pois.length ? pois.map((p,i)=>`
+      <div class="poi" data-i="${i}">
+        <div><div class="t">${p.title}</div>
+          <div class="m">${p.day ? "Day "+p.day+" · " : ""}${p.m || "도슨트 해설 보기"}</div></div>
+        <span class="go">▶</span>
+      </div>`).join("") : `<span class="hint">이 도시의 도슨트 콘텐츠가 아직 없어요.</span>`;
+    $("#poi-list").querySelectorAll(".poi").forEach((el,i)=>{
+      el.onclick = () => V.docentNote(pois[i].ref, pois[i].title);
+    });
+  }catch(e){ $("#poi-list").innerHTML = `<div class="err">${e.message}</div>`; }
+
+  // guide topics
+  const KO = { shopping:"쇼핑", food:"음식", wayfinding:"길찾기", etiquette:"에티켓",
+    customs:"현지 관습", safety:"안전", money:"환전·결제", transport:"교통" };
+  try{
+    const { topics } = await api("GET", `/content/cities/${encodeURIComponent(city)}/guide/topics`);
+    $("#guide-topics").innerHTML = topics.map(t=>
+      `<span class="chip2" data-t="${t}">${KO[t]||t}</span>`).join("")
+      || `<span class="hint">길라잡이 콘텐츠 없음</span>`;
+    $("#guide-topics").querySelectorAll(".chip2").forEach(el=>{
+      el.onclick = () => V.guideTopic(city, el.dataset.t, el);
+    });
+  }catch(e){ $("#guide-topics").innerHTML = `<div class="err">${e.message}</div>`; }
+};
+
+V.guideTopic = async (city, topic, el) => {
+  document.querySelectorAll("#guide-topics .chip2").forEach(c=>c.classList.toggle("on", c===el));
+  $("#guide-body").innerHTML = `<span class="hint">불러오는 중…</span>`;
+  try{
+    const g = await api("GET", `/content/cities/${encodeURIComponent(city)}/guide/${topic}`);
+    $("#guide-body").innerHTML =
+      (g.intro ? `<p class="sub" style="margin:8px 0">${g.intro}</p>` : "") +
+      g.entries.map(e=>`
+        <div class="gentry">
+          <div class="gt">${e.title}</div>
+          <div class="gb">${e.body}</div>
+          ${(e.tips||[]).map(t=>`<div class="tip">· ${t}</div>`).join("")}
+          ${(e.sources||[]).map(s=>`<div class="src">출처: ${s.source}</div>`).join("")}
+        </div>`).join("");
+  }catch(e){ $("#guide-body").innerHTML = `<div class="err">${e.message}</div>`; }
+};
+
+V.docentNote = async (poiRef, name) => {
+  screen(`<div class="kicker">Docent</div><h1 class="sm">${name||poiRef}</h1>
+    <div class="prog"><i style="width:50%"></i></div>`, "DOCENT");
+  let n;
+  try{ n = await api("GET", `/content/docent/${poiRef}?locale=ko`); }
+  catch(e){
+    screen(`<div class="kicker">Docent</div><h1 class="sm">${name||poiRef}</h1>
+      <div class="err">이 장소의 도슨트 노트가 아직 없어요 (${e.message}).</div>
+      <button class="cta ghost" style="margin-top:14px" onclick="V.docent()">← 도슨트 목록</button>`, "DOCENT");
+    return;
+  }
+  const mins = n.duration_seconds ? Math.round(n.duration_seconds/60) : null;
+  screen(`
+    <button class="back" style="float:none;display:block;margin-bottom:8px" onclick="V.docent()">← 도슨트 &amp; 길라잡이</button>
+    <div class="kicker">${n.is_scaffold ? "Docent · 데모 콘텐츠" : "Docent"}</div>
+    <h1 class="sm">${n.headline}</h1>
+    <div class="audio">
+      <span class="play">▶</span>
+      <span>음성 해설 ${mins ? "· 약 "+mins+"분" : ""} — <i>생성 예정</i></span>
+    </div>
+    ${(n.media||[]).map(m=>`
+      <div class="vshot">${m.kind === "photo" ? "📷 " : ""}${m.caption || "이미지"}</div>
+      ${m.vantage ? `<div class="vcap">여기서 보세요 · ${m.vantage}</div>` : ""}`).join("")}
+    <div class="script">${n.script}</div>
+    ${(n.highlights||[]).length ? `<div class="block"><div class="h">Highlights</div>
+      ${n.highlights.map(h=>`<div>· ${h}</div>`).join("")}</div>` : ""}
+    ${(n.dont_miss||[]).length ? `<div class="block warn"><div class="h"><span class="dot">!</span>놓치지 마세요</div>
+      ${n.dont_miss.map(d=>`<div>· ${d}</div>`).join("")}</div>` : ""}
+    ${(n.review_excerpts||[]).length ? `
+      <h2 style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:18px 0 4px">다른 여행자들의 팁</h2>
+      ${n.review_excerpts.map(r=>`<div class="quote">"${r.text}"<div class="src">— ${r.source||"traveller"}${r.rating?" · ★"+r.rating:""}</div></div>`).join("")}` : ""}
+    ${(n.sources||[]).length ? `<div class="src" style="margin-top:16px">
+      ${n.sources.map(s=>`출처: ${s.text} — ${s.source}`).join("<br/>")}</div>` : ""}
+  `, "DOCENT");
+};
 
 // health chip in the dev tag
 fetch("/health").then(r=>r.json()).then(h=>{

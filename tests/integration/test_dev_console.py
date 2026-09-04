@@ -26,6 +26,13 @@ async def test_companion_v1_served_when_debug(client) -> None:
     assert "DEV SCAFFOLD" in body
     for path in ("/journeys/propose", "/products/", "/bookings"):
         assert path in body
+    # docent / 길라잡이 tab wired to the content layer
+    assert 'data-go="docent"' in body
+    assert "/content/docent/" in body
+    assert "/content/cities/" in body
+
+    # served without caching so scaffold edits show on reload
+    assert r.headers.get("cache-control") == "no-store"
 
 
 async def test_dev_console_absent_when_not_debug(monkeypatch, session_factory, mock_registry) -> None:
