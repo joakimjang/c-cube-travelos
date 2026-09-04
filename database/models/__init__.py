@@ -24,6 +24,16 @@ from database.models.content import DocentNoteRecord, LocalGuideRecord, PointOfI
 from database.models.idempotency import IdempotencyKey
 from database.models.observability import ApiLog
 from database.models.product import ProductRecord
+from database.models.site import (
+    GroupBlock,
+    GroupParticipant,
+    OnsiteTask,
+    PostTripReport,
+    Program,
+    ProgramComponent,
+    SiteRFP,
+    SupplierContract,
+)
 from database.models.supplier import Supplier, SupplierIntegration
 from database.models.user import User
 
@@ -38,18 +48,26 @@ __all__ = [
     "Company",
     "DocentNoteRecord",
     "Document",
+    "GroupBlock",
+    "GroupParticipant",
     "IdempotencyKey",
     "Inquiry",
     "InsuranceEnrolment",
     "LedgerEntry",
     "LocalGuideRecord",
     "MessageTemplate",
+    "OnsiteTask",
     "PointOfInterestRecord",
+    "PostTripReport",
     "ProductRecord",
+    "Program",
+    "ProgramComponent",
     "Proposal",
     "Quote",
     "QuoteItem",
+    "SiteRFP",
     "Supplier",
+    "SupplierContract",
     "SupplierIntegration",
     "TravelRequest",
     "User",

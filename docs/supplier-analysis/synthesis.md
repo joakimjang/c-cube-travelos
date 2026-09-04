@@ -229,6 +229,17 @@ air: 항공 예약 요청, 전세기·단체, BSP DSR/빌링/ADM-ACM; and real P
 - Per-account net fares (거래처별 운임) → SITE contract pricing per corporate
   client.
 
+**Status (migration `0005_site`, `SiteService`):** ✅ RFP + objective/theme
+analysis, AI program design (Search + Pricing across Hotel/Transport/Event/
+Experience + direct Guide/VIP/Dining lines), component editor + reprice,
+`GroupBlock` (hold → confirm), `GroupParticipant` → rooming list + flight
+manifest, per-supplier `SupplierContract` (deposit/balance, DRAFT→SENT→SIGNED→
+PAID), `contract_program` (group booking via `BookingService` + client
+receivable / supplier payable via the Business `OpsService` ledger), on-site
+run-sheet, `PostTripReport` (planned vs contracted vs paid + NPS). All wired to
+the `/site` dashboard. ⏳ still need air: 전세기 좌석 블록 / flight components,
+and the real AI program designer.
+
 ---
 
 ## D. Priority order (feeds Phase 2–6)

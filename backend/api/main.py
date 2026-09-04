@@ -16,6 +16,7 @@ from backend.api.routers import (
     journeys,
     products,
     search,
+    site,
 )
 from backend.core.config import settings
 from backend.core.logging import configure_logging, get_logger
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     app.include_router(content.router)
     app.include_router(admin.router)
     app.include_router(business.router)
+    app.include_router(site.router)
 
     if settings.debug:
         # dev-only click-through console at GET /demo — not the Companion app

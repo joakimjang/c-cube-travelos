@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>C-Cube SITE / DMC</title>
+<style>
+  :root{
+    --ink:#132a1f; --paper:#fff; --wash:#f2f7f4; --line:#dde7e1; --muted:#5f7168;
+    --brand:#1f7a55; --ok:#1f7a3d; --plan:#9a7b12; --bad:#c0392b;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--wash);color:var(--ink);
+    font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;}
+  a{color:var(--brand);text-decoration:none;}
+  code,.mono{font-family:var(--mono);font-size:12px;}
+  header{background:var(--paper);border-bottom:1px solid var(--line);padding:12px 22px;
+    display:flex;align-items:center;gap:12px;}
+  header h1{font-size:15px;margin:0;font-weight:800;}
+  header .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 8px;}
+  header .spacer{flex:1;}
+  header a{font-size:12px;}
+  .wrap{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 46px);}
+  nav{background:var(--paper);border-right:1px solid var(--line);padding:12px 0;}
+  nav a{display:block;padding:9px 22px;color:var(--muted);cursor:pointer;border-left:3px solid transparent;}
+  nav a.on{color:var(--ink);border-left-color:var(--brand);background:var(--wash);font-weight:700;}
+  main{padding:24px 28px 60px;max-width:1120px;}
+  section{display:none;}
+  section.on{display:block;}
+  [hidden]{display:none!important;}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:24px 0 10px;}
+  h2:first-child{margin-top:0;}
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;}
+  label{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px;}
+  input,select,textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:var(--paper);}
+  textarea{min-height:56px;resize:vertical;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;}
+  .row>div{flex:1;min-width:140px;}
+  button{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;margin-top:12px;}
+  button.ghost{background:var(--paper);color:var(--ink);border:1px solid var(--line);font-weight:500;}
+  button:disabled{opacity:.5;cursor:wait;}
+  .flow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;font-size:11px;}
+  .flow span{padding:4px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);}
+  .flow span.done{background:var(--ink);color:#fff;border-color:var(--ink);}
+  .flow span.active{border-color:var(--brand);color:var(--brand);font-weight:700;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);}
+  tr:hover td{background:var(--wash);}
+  .pill{font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;}
+  .pill.ok{background:#e6f4ea;color:var(--ok);}
+  .pill.plan{background:#fbf3d9;color:var(--plan);}
+  .pill.mut{background:var(--wash);color:var(--muted);}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;}
+  .kpi .k{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:130px;}
+  .kpi .k .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .kpi .k .v{font-size:17px;font-weight:800;margin-top:2px;}
+  .muted{color:var(--muted);}
+  pre{background:var(--wash);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:11px;max-height:220px;}
+  .err{color:var(--bad);white-space:pre-wrap;font-family:var(--mono);font-size:12px;margin-top:8px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>C-Cube SITE / DMC</h1>
+  <span class="tag">Incentive · Inbound · workflow scaffold</span>
+  <span class="spacer"></span>
+  <a href="/business">Business →</a> <a href="/admin">Admin →</a> <a href="/docs">API →</a>
+</header>
+<div class="wrap">
+  <nav id="nav">
+    <a data-s="workflow" class="on">Workflow</a>
+    <a data-s="program">Program</a>
+    <a data-s="group">Group / Rooming</a>
+    <a data-s="contracts">Contracts</a>
+    <a data-s="onsite">On-site</a>
+    <a data-s="report">Budget / Report</a>
+    <a data-s="modules">Module map</a>
+  </nav>
+  <main>
+    <section id="workflow" class="on">
+      <h2>RFP → Objective analysis → AI program design → Contract → Group booking (spec §15)</h2>
+      <div class="flow" id="flow">
+        <span data-f="client">Client</span><span data-f="rfp">RFP</span>
+        <span data-f="analysis">Analysis</span><span data-f="design">Program</span>
+        <span data-f="contracts">Contracts</span><span data-f="confirm">Confirm + Book</span>
+        <span data-f="onsite">On-site</span><span data-f="report">Report</span>
+      </div>
+      <div class="panel">
+        <div class="row">
+          <div><label>Client</label><select id="w-client"></select></div>
+          <div><label>New client (optional)</label><input id="w-newclient" placeholder="e.g. Northwind Pharma" /></div>
+        </div>
+        <div class="row">
+          <div><label>RFP title</label><input id="w-title" value="APAC sales kickoff — Istanbul" /></div>
+          <div><label>Objective</label><select id="w-objective">
+            <option value="">(auto-detect)</option>
+            <option>INCENTIVE</option><option>CONFERENCE</option>
+            <option>PRODUCT_LAUNCH</option><option>KICKOFF</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>Destination</label><input id="w-dest" value="Istanbul" /></div>
+          <div><label>Country</label><input id="w-country" value="TR" /></div>
+          <div><label>Arrival date</label><input id="w-date" type="date" /></div>
+        </div>
+        <div class="row">
+          <div><label>Pax</label><input id="w-pax" type="number" value="40" /></div>
+          <div><label>Budget / pax</label><input id="w-budget" type="number" value="3200" /></div>
+          <div><label>Days</label><input id="w-days" type="number" value="3" /></div>
+        </div>
+        <label>Brief</label>
+        <textarea id="w-brief">Incentive with a gala dinner, some culture, premium hotel, VIP handling.</textarea>
+        <button id="w-run">Design program</button>
+        <div class="err" id="w-err"></div>
+      </div>
+      <div id="w-out"></div>
+    </section>
+
+    <section id="program">
+      <h2>Program builder</h2>
+      <p class="muted" id="pg-ctx">Design a program on the Workflow tab first.</p>
+      <div id="pg-body" hidden>
+        <div class="kpi" id="pg-kpi"></div>
+        <div class="panel">
+          <h2 style="margin-top:0">구성요소 (components)</h2>
+          <div style="overflow-x:auto"><table id="pg-table"></table></div>
+          <div class="row">
+            <div><label>Day</label><input id="c-day" type="number" value="1" /></div>
+            <div><label>Category</label><select id="c-cat">
+              <option>HOTEL</option><option>TRANSPORT</option><option>EVENT</option>
+              <option>DINING</option><option>EXPERIENCE</option><option>GUIDE</option><option>VIP</option>
+            </select></div>
+            <div style="flex:2"><label>Title</label><input id="c-title" placeholder="e.g. Bosphorus dinner cruise" /></div>
+          </div>
+          <div class="row">
+            <div><label>Unit cost</label><input id="c-cost" type="number" /></div>
+            <div><label>Unit price</label><input id="c-price" type="number" /></div>
+          </div>
+          <button id="c-add">Add component</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="group">
+      <h2>Group block · Rooming list · Flight manifest</h2>
+      <p class="muted" id="gr-ctx">Design a program first.</p>
+      <div id="gr-body" hidden>
+        <div class="panel">
+          <h2 style="margin-top:0">블록 (hotel / coach / manifest)</h2>
+          <div class="row">
+            <div><label>Kind</label><select id="b-kind">
+              <option>HOTEL_BLOCK</option><option>COACH</option><option>FLIGHT_MANIFEST</option></select></div>
+            <div style="flex:2"><label>Detail (freeform)</label><input id="b-detail" placeholder="Grand Tarabya · 3 nights · 25 rooms" /></div>
+            <div><label>Held</label><input id="b-held" type="number" value="25" /></div>
+          </div>
+          <button id="b-add">Hold block</button>
+          <div style="overflow-x:auto"><table id="b-table"></table></div>
+        </div>
+        <div class="panel">
+          <h2 style="margin-top:0">참가자 import (탑승자목록)</h2>
+          <label>One per line: <code>name, role, room_type, share_with, flight_in</code></label>
+          <textarea id="p-rows" placeholder="Aisha Khan, VIP, KING, , EK121&#10;Bob Lee, DELEGATE, TWIN, Carl Ng, TK7&#10;Carl Ng, DELEGATE, TWIN, Bob Lee, TK7"></textarea>
+          <button id="p-import">Import participants</button>
+        </div>
+        <div class="panel">
+          <h2 style="margin-top:0">Rooming list</h2>
+          <div id="rl-body"></div>
+        </div>
+        <div class="panel">
+          <h2 style="margin-top:0">Flight manifest</h2>
+          <div style="overflow-x:auto"><table id="mf-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="contracts">
+      <h2>공급사 계약 (deposit + balance)</h2>
+      <p class="muted" id="ct-ctx">Design a program first.</p>
+      <div id="ct-body" hidden>
+        <button id="ct-build">Build supplier contracts from priced components</button>
+        <button class="ghost" id="ct-confirm">Confirm program → group booking + ledger</button>
+        <div style="overflow-x:auto"><table id="ct-table"></table></div>
+        <div id="ct-out"></div>
+      </div>
+    </section>
+
+    <section id="onsite">
+      <h2>현장 운영 런시트</h2>
+      <p class="muted" id="os-ctx">Design a program first.</p>
+      <div id="os-body" hidden>
+        <button class="ghost" id="os-start">Start operation</button>
+        <div class="row">
+          <div><label>Day</label><input id="t-day" type="number" value="1" /></div>
+          <div><label>At</label><input id="t-at" placeholder="09:00" /></div>
+          <div><label>Category</label><select id="t-cat">
+            <option>LOGISTICS</option><option>AV</option><option>F_AND_B</option>
+            <option>TRANSPORT</option><option>VIP</option><option>EMERGENCY</option></select></div>
+          <div style="flex:2"><label>Task</label><input id="t-title" /></div>
+        </div>
+        <button id="t-add">Add task</button>
+        <div style="overflow-x:auto"><table id="t-table"></table></div>
+      </div>
+    </section>
+
+    <section id="report">
+      <h2>Budget & post-trip report</h2>
+      <p class="muted" id="rp-ctx">Design a program first.</p>
+      <div id="rp-body" hidden>
+        <div class="kpi" id="rp-kpi"></div>
+        <div class="panel">
+          <label>Summary</label><textarea id="rp-summary">Delivered on plan.</textarea>
+          <div class="row"><div><label>NPS</label><input id="rp-nps" type="number" value="72" /></div></div>
+          <button id="rp-close">Close program → draft report</button>
+          <button class="ghost" id="rp-final">Finalize report</button>
+          <div id="rp-out"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules">
+      <h2>Module map — SITE workflow ↔ ShareValue 전세기·단체</h2>
+      <p class="muted"><span class="pill ok">implemented</span> = wired to the backend now ·
+        <span class="pill plan">planned</span> = needs live air / BTMS.</p>
+      <div style="overflow-x:auto"><table id="mod-table"></table></div>
+    </section>
+  </main>
+</div>
+<script>
+const $ = (s)=>document.querySelector(s);
+const api = (m,p,b)=>fetch("/site/api/"+p,{
+  method:m, headers:{"Content-Type":"application/json"},
+  body: b===undefined?undefined:JSON.stringify(b),
+}).then(async r=>{ const t=await r.text(); let j; try{j=JSON.parse(t)}catch{j=t}
+  if(!r.ok && r.status!==201){ const e=new Error(p+" "+r.status); e.payload=j; throw e; } return j; });
+const esc = (s)=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const state = { programRef:null };
+
+document.querySelectorAll("#nav a").forEach(a=>a.onclick=()=>{
+  document.querySelectorAll("#nav a").forEach(x=>x.classList.toggle("on",x===a));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===a.dataset.s));
+  const s = a.dataset.s;
+  if(s==="program") loadProgram();
+  if(s==="group") loadGroup();
+  if(s==="contracts") loadContracts();
+  if(s==="onsite") loadOnsite();
+  if(s==="report") loadReport();
+});
+
+const d0 = new Date(); d0.setDate(d0.getDate()+42); if(d0.getDay()===1) d0.setDate(d0.getDate()+1);
+$("#w-date").value = d0.toISOString().slice(0,10);
+
+function setFlow(step){
+  const order=["client","rfp","analysis","design","contracts","confirm","onsite","report"];
+  const i=order.indexOf(step);
+  document.querySelectorAll("#flow span").forEach((s,idx)=>{
+    s.classList.toggle("done",idx<i); s.classList.toggle("active",idx===i);
+  });
+}
+
+async function loadClients(){
+  const {rfps} = await api("GET","rfps").catch(()=>({rfps:[]}));
+  // clients come from prior RFPs; also allow creating new
+  const seen = {};
+  rfps.forEach(r=>seen[r.company_id]=r.company_id);
+  const sel = $("#w-client");
+  sel.innerHTML = `<option value="">— new / none —</option>` +
+    Object.keys(seen).map(id=>`<option value="${id}">${esc(id.slice(0,8))}…</option>`).join("");
+}
+
+$("#w-run").onclick = async () => {
+  const btn=$("#w-run"); btn.disabled=true; $("#w-err").textContent=""; $("#w-out").innerHTML="";
+  try{
+    setFlow("client");
+    let companyId = $("#w-client").value;
+    const nc = $("#w-newclient").value.trim();
+    if(nc){ companyId = (await api("POST","clients",{name:nc})).id; }
+    if(!companyId){ companyId = (await api("POST","clients",{name:"SITE demo client"})).id; }
+
+    setFlow("rfp");
+    const rfp = await api("POST","rfps",{
+      company_id:companyId, title:$("#w-title").value,
+      objective:$("#w-objective").value||null,
+      destination:$("#w-dest").value, country:$("#w-country").value,
+      arrival_date:$("#w-date").value||null, pax:Number($("#w-pax").value),
+      budget_per_pax:Number($("#w-budget").value)||null, brief:$("#w-brief").value,
+    });
+    setFlow("analysis");
+    setFlow("design");
+    const program = await api("POST",`rfps/${rfp.reference}/design?days=${Number($("#w-days").value)}`);
+    state.programRef = program.reference;
+    render(rfp, program);
+    setFlow("contracts");
+  }catch(e){
+    $("#w-err").textContent = (e.message||"") + "\n" + JSON.stringify(e.payload||"",null,2);
+    setFlow("");
+  }finally{ btn.disabled=false; }
+};
+
+function render(rfp, p){
+  $("#w-out").innerHTML = `
+    <div class="panel">
+      <h2 style="margin-top:0">RFP ${esc(rfp.reference)} <span class="pill mut">${esc(rfp.status)}</span></h2>
+      <div class="muted">objective ${esc(rfp.objective)} · ${esc(rfp.pax)} pax · themes:
+        [${(rfp.analysis.themes||[]).map(esc).join(", ")}]</div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Program ${esc(p.reference)} <span class="pill ${p.status==='COSTED'?'ok':'plan'}">${esc(p.status)}</span></h2>
+      <div class="kpi">
+        ${[["Cost","$"+p.cost_total],["Price","$"+p.price_total],["Margin","$"+p.margin_total],
+           ["Components",p.components.length]]
+          .map(([l,v])=>`<div class="k"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("")}
+      </div>
+      <p class="muted" style="margin-top:10px">${esc(p.narrative||"")}</p>
+      <p class="muted">Next: <b>Program</b> tab to edit components · <b>Group</b> for rooming ·
+        <b>Contracts</b> to build supplier contracts and confirm.</p>
+    </div>`;
+}
+
+// ---- Program builder ----------------------------------------------------
+function ctxReady(bodyId, ctxId){
+  const ok = !!state.programRef;
+  $(bodyId).hidden = !ok;
+  $(ctxId).textContent = ok ? `Program ${state.programRef}` : "Design a program on the Workflow tab first.";
+  return ok;
+}
+async function loadProgram(){
+  if(!ctxReady("#pg-body","#pg-ctx")) return;
+  const p = await api("GET",`programs/${state.programRef}`);
+  $("#pg-kpi").innerHTML = [["Cost","$"+p.cost_total],["Price","$"+p.price_total],
+    ["Margin","$"+p.margin_total],["Status",p.status]]
+    .map(([l,v])=>`<div class="k"><div class="l">${l}</div><div class="v">${esc(v)}</div></div>`).join("");
+  $("#pg-table").innerHTML = `<tr><th>Day</th><th>Category</th><th>Title</th><th>Src</th><th>Cost</th><th>Price</th><th></th></tr>` +
+    p.components.map(c=>`<tr>
+      <td>${c.day}</td><td>${esc(c.category)}</td><td>${esc(c.title)}</td>
+      <td>${esc(c.source)}</td>
+      <td>${c.unit_cost!=null?"$"+c.unit_cost:'<span class="muted">—</span>'}</td>
+      <td>${c.unit_price!=null?"$"+c.unit_price:`<button class="ghost pg-cost" data-id="${c.id}">set cost</button>`}</td>
+      <td><button class="ghost pg-del" data-id="${c.id}">✕</button></td>
+    </tr>`).join("");
+  $("#pg-table").querySelectorAll(".pg-cost").forEach(b=>b.onclick=async()=>{
+    const cost=prompt("Unit cost:"); if(cost===null) return;
+    const price=prompt("Unit price:",cost); if(price===null) return;
+    await api("POST",`components/${b.dataset.id}/cost`,{unit_cost:Number(cost),unit_price:Number(price)});
+    loadProgram();
+  });
+  $("#pg-table").querySelectorAll(".pg-del").forEach(b=>b.onclick=async()=>{
+    await api("DELETE",`components/${b.dataset.id}`); loadProgram();
+  });
+}
+$("#c-add").onclick = async () => {
+  if(!ctxReady("#pg-body","#pg-ctx")) return;
+  await api("POST",`programs/${state.programRef}/components`,{
+    day:Number($("#c-day").value), category:$("#c-cat").value, title:$("#c-title").value,
+    unit_cost:$("#c-cost").value?Number($("#c-cost").value):null,
+    unit_price:$("#c-price").value?Number($("#c-price").value):null,
+  });
+  $("#c-title").value=""; $("#c-cost").value=""; $("#c-price").value=""; loadProgram();
+};
+
+// ---- Group / rooming --------------------------------------------------
+async function loadGroup(){
+  if(!ctxReady("#gr-body","#gr-ctx")) return;
+  const p = await api("GET",`programs/${state.programRef}`);
+  $("#b-table").innerHTML = `<tr><th>Ref</th><th>Kind</th><th>Detail</th><th>Held</th><th>Status</th><th></th></tr>` +
+    (p.blocks.map(b=>`<tr><td class="mono">${esc(b.reference)}</td><td>${esc(b.kind)}</td>
+      <td class="muted">${esc(JSON.stringify(b.detail))}</td><td>${b.held}</td>
+      <td><span class="pill ${b.confirmed?'ok':'plan'}">${b.confirmed?'CONFIRMED':'HELD'}</span></td>
+      <td>${b.confirmed?"":`<button class="ghost b-ok" data-id="${b.id}">Confirm</button>`}</td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">none</td></tr>`);
+  $("#b-table").querySelectorAll(".b-ok").forEach(x=>x.onclick=async()=>{
+    await api("POST",`blocks/${x.dataset.id}/confirm`); loadGroup();
+  });
+  const rl = await api("GET",`programs/${state.programRef}/rooming-list`);
+  $("#rl-body").innerHTML = `<div class="muted">${rl.pax} pax · ${rl.unassigned.length} unassigned</div>` +
+    rl.rooms.map(r=>`<div><b>${esc(r.type)}</b> (${r.count}): ${r.occupants.map(esc).join(", ")}</div>`).join("") +
+    (rl.unassigned.length?`<div class="muted">Unassigned: ${rl.unassigned.map(esc).join(", ")}</div>`:"");
+  const mf = (await api("GET",`programs/${state.programRef}/flight-manifest`)).manifest;
+  $("#mf-table").innerHTML = `<tr><th>Name</th><th>Role</th><th>In</th><th>Out</th><th>Emergency</th></tr>` +
+    (mf.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.role)}</td><td>${esc(m.flight_in||"—")}</td>
+      <td>${esc(m.flight_out||"—")}</td><td>${esc(m.emergency_contact||"—")}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">no participants yet</td></tr>`);
+}
+$("#b-add").onclick = async () => {
+  if(!ctxReady("#gr-body","#gr-ctx")) return;
+  await api("POST",`programs/${state.programRef}/blocks`,{
+    kind:$("#b-kind").value, detail:{note:$("#b-detail").value}, held:Number($("#b-held").value)||0,
+  });
+  loadGroup();
+};
+$("#p-import").onclick = async () => {
+  if(!ctxReady("#gr-body","#gr-ctx")) return;
+  const rows = $("#p-rows").value.split("\n").map(l=>l.split(",").map(s=>s.trim())).filter(a=>a[0])
+    .map(([full_name,role,room_type,room_share_with,flight_in])=>({full_name,role,room_type,room_share_with,flight_in}));
+  if(!rows.length) return;
+  await api("POST",`programs/${state.programRef}/participants`,{rows});
+  loadGroup();
+};
+
+// ---- Contracts ------------------------------------------------------
+async function loadContracts(){
+  if(!ctxReady("#ct-body","#ct-ctx")) return;
+  const p = await api("GET",`programs/${state.programRef}`);
+  $("#ct-table").innerHTML = `<tr><th>Ref</th><th>Supplier</th><th>Category</th><th>Total</th><th>Deposit</th><th>Status</th><th></th></tr>` +
+    (p.contracts.map(c=>`<tr><td class="mono">${esc(c.reference)}</td><td>${esc(c.supplier_name)}</td>
+      <td>${esc(c.category)}</td><td>$${c.total_cost}</td><td>$${c.deposit_due}</td>
+      <td><span class="pill ${c.status==='PAID'||c.status==='SIGNED'?'ok':'plan'}">${esc(c.status)}</span></td>
+      <td>${nextStep(c)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">none — build from priced components</td></tr>`);
+  $("#ct-table").querySelectorAll(".ct-step").forEach(b=>b.onclick=async()=>{
+    await api("POST",`contracts/${b.dataset.id}/step`,{to:b.dataset.to}); loadContracts();
+  });
+}
+function nextStep(c){
+  const n = {DRAFT:"SENT",SENT:"SIGNED",SIGNED:"PAID"}[c.status];
+  return n ? `<button class="ghost ct-step" data-id="${c.id}" data-to="${n}">→ ${n}</button>` : "";
+}
+$("#ct-build").onclick = async () => {
+  if(!ctxReady("#ct-body","#ct-ctx")) return;
+  await api("POST",`programs/${state.programRef}/contracts`); loadContracts();
+};
+$("#ct-confirm").onclick = async () => {
+  if(!ctxReady("#ct-body","#ct-ctx")) return;
+  try{
+    const r = await api("POST",`programs/${state.programRef}/confirm`);
+    $("#ct-out").innerHTML = `<div class="panel"><h2 style="margin-top:0">Confirmed ${esc(r.program)}</h2>
+      <div>bookings: ${r.bookings.map(b=>esc(b.status)).join(", ")||"none"}</div>
+      <div>ledger: ${r.ledger.map(e=>esc(e.kind+" "+e.direction+" $"+e.amount)).join(" · ")||"already raised"}</div></div>`;
+    setFlow("onsite");
+  }catch(e){ $("#ct-out").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+
+// ---- On-site ------------------------------------------------------
+async function loadOnsite(){
+  if(!ctxReady("#os-body","#os-ctx")) return;
+  const {tasks} = await api("GET",`programs/${state.programRef}/tasks`);
+  $("#t-table").innerHTML = `<tr><th>Day</th><th>At</th><th>Category</th><th>Task</th><th>Status</th><th></th></tr>` +
+    (tasks.map(t=>`<tr><td>${t.day}</td><td>${esc(t.at||"—")}</td><td>${esc(t.category)}</td>
+      <td>${esc(t.title)}</td>
+      <td><span class="pill ${t.status==='DONE'?'ok':t.status==='DOING'?'plan':'mut'}">${esc(t.status)}</span></td>
+      <td>${t.status!=='DONE'?`<button class="ghost t-adv" data-id="${t.id}">advance</button>`:""}</td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">no tasks</td></tr>`);
+  $("#t-table").querySelectorAll(".t-adv").forEach(b=>b.onclick=async()=>{
+    await api("POST",`tasks/${b.dataset.id}/advance`); loadOnsite();
+  });
+}
+$("#os-start").onclick = async () => { if(ctxReady("#os-body","#os-ctx")) { await api("POST",`programs/${state.programRef}/start`); loadOnsite(); } };
+$("#t-add").onclick = async () => {
+  if(!ctxReady("#os-body","#os-ctx")) return;
+  await api("POST",`programs/${state.programRef}/tasks`,{
+    day:Number($("#t-day").value), at:$("#t-at").value||null,
+    category:$("#t-cat").value, title:$("#t-title").value,
+  });
+  $("#t-title").value=""; loadOnsite();
+};
+
+// ---- Budget / Report ------------------------------------------------
+async function loadReport(){
+  if(!ctxReady("#rp-body","#rp-ctx")) return;
+  const b = await api("GET",`programs/${state.programRef}/budget`);
+  $("#rp-kpi").innerHTML = [["Planned price","$"+b.planned_price],["Planned cost","$"+b.planned_cost],
+    ["Contracted","$"+b.contracted_cost],["Paid","$"+b.paid_cost],["Cost variance","$"+b.cost_variance]]
+    .map(([l,v])=>`<div class="k"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join("");
+  const p = await api("GET",`programs/${state.programRef}`);
+  if(p.report){
+    $("#rp-out").innerHTML = `<div class="panel"><h2 style="margin-top:0">Report ${esc(p.report.reference)}
+      <span class="pill ${p.report.status==='FINAL'?'ok':'plan'}">${esc(p.report.status)}</span></h2>
+      <div class="muted">NPS ${esc(p.report.nps||"—")} · ${esc(p.report.summary||"")}</div>
+      <pre>${esc(JSON.stringify(p.report.budget,null,1))}</pre></div>`;
+  } else { $("#rp-out").innerHTML = ""; }
+}
+$("#rp-close").onclick = async () => {
+  if(!ctxReady("#rp-body","#rp-ctx")) return;
+  await api("POST",`programs/${state.programRef}/close`,{
+    summary:$("#rp-summary").value, nps:Number($("#rp-nps").value)||null,
+  });
+  loadReport();
+};
+$("#rp-final").onclick = async () => {
+  if(!ctxReady("#rp-body","#rp-ctx")) return;
+  try{ await api("POST",`programs/${state.programRef}/report/finalize`); loadReport(); }
+  catch(e){ $("#rp-out").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
+
+// ---- Module map ---------------------------------------------------
+async function loadModules(){
+  const {modules} = await api("GET","modules");
+  const groups = {};
+  modules.forEach(m=>(groups[m.group]=groups[m.group]||[]).push(m));
+  $("#mod-table").innerHTML = `<tr><th>Group</th><th>Module</th><th>Status</th><th>Note</th></tr>` +
+    Object.entries(groups).map(([g,items])=>items.map((m,i)=>`<tr>
+      <td>${i===0?`<b>${esc(g)}</b>`:""}</td><td>${esc(m.module)}</td>
+      <td><span class="pill ${m.status==='implemented'?'ok':'plan'}">${m.status}</span></td>
+      <td class="muted">${esc(m.note)}</td></tr>`).join("")).join("");
+}
+
+loadClients();
+loadModules();
+</script>
+</body>
+</html>
