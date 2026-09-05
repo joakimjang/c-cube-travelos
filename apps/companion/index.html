@@ -51,8 +51,8 @@
   .row.sel .n{color:#fff;}
   .row.rank::after{content:attr(data-rank);margin-left:8px;font-size:11px;color:var(--red);font-weight:800;}
 
-  input.text{width:100%;border:0;border-bottom:2px solid var(--ink);padding:12px 2px;font:inherit;
-    font-weight:700;background:transparent;outline:none;}
+  input.text,select.text{width:100%;max-width:100%;border:0;border-bottom:2px solid var(--ink);padding:12px 2px;
+    font:inherit;font-weight:700;background:transparent;outline:none;}
   input.text::placeholder{color:var(--muted);font-weight:600;}
   .hintline{font-size:12px;color:var(--muted);margin-top:8px;}
   textarea.text{width:100%;border:2px solid var(--ink);padding:12px;font:inherit;font-weight:600;
@@ -144,6 +144,23 @@
   .jcard .exp .blk{font-size:12px;margin:3px 0 8px;}
   .jcard .togg{width:100%;border:0;border-top:1px solid var(--line);background:var(--paper);
     font:inherit;font-size:12px;color:var(--muted);padding:8px;cursor:pointer;}
+
+  /* journey variants (여행 추천하기) */
+  .vcard{border:1px solid var(--line);padding:14px;margin-top:12px;cursor:pointer;background:var(--wash);}
+  .vh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .vt{font-weight:800;font-size:15px;}
+  .vp{font-weight:800;color:var(--red);white-space:nowrap;}
+  .vm{font-size:12px;color:var(--muted);margin-top:4px;}
+  .vitems{font-size:12px;margin-top:6px;}
+  .bk.pending{opacity:.7;}
+  .bk.pending .p{color:var(--muted);font-weight:600;font-size:12px;}
+
+  /* flight cards (ShareValue mock) */
+  .fcard{border:1px solid var(--line);padding:12px 14px;margin-top:10px;}
+  .fh{display:flex;justify-content:space-between;font-size:14px;align-items:center;}
+  .fm{font-size:12px;color:var(--muted);margin-top:4px;}
+  .pill{font-size:10px;letter-spacing:.06em;padding:2px 6px;background:var(--red);color:#fff;font-weight:800;}
+  .pill.mut{background:#eae4dd;color:var(--muted);}
 
   /* processing */
   .prog{height:8px;background:#eae4dd;margin:8px 0 22px;overflow:hidden;}
@@ -254,7 +271,7 @@ const S = {
   dreamTypes:[], dreamOther:"",
   pax:2, travellers:2,
   relation:null, relationOther:"",
-  startDate:null, flexible:false,
+  startDate:null, endDate:null, origin:"", flexible:false,
   days:10,
   budget:null,
   rooms:{single:0,double:1,triple:0}, roomsOther:"",
@@ -263,6 +280,8 @@ const S = {
   dietary:null, dietaryOther:"",
   avoid:[], avoidOther:"",
   proposal:null, dna:null, profile:null, priced:[], bookings:[],
+  variants:[], chosenVariant:null, chosenVariantIdx:null,
+  flightOffers:[], flightBooking:null,
 };
 // "어떤 여행을 꿈꾸시나요?" — multi-select; DNA axes are derived server-side
 const DREAM_TYPES = [
@@ -300,9 +319,9 @@ const tabbar = document.getElementById("tabbar");
 const setName = (n) => document.getElementById("scr-name").textContent = n;
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-// the 4th step (누구랑 함께 가세요?) is skipped for a solo traveller (pax===1)
-function totalQ(){ return S.pax===1 ? 11 : 12; }
-function qNo(n){ return (S.pax===1 && n>4) ? n-1 : n; }
+// the 3rd step (누구랑 함께 가세요?) is skipped for a solo traveller (pax===1)
+function totalQ(){ return S.pax===1 ? 9 : 10; }
+function qNo(n){ return (S.pax===1 && n>3) ? n-1 : n; }
 function lbl(n){ return `Q${qNo(n)} / ${totalQ()}`; }
 
 function screen(html, name){
@@ -348,27 +367,6 @@ V.landing = () => { tabbar.hidden = true; screen(`
 
 V.q1 = () => { screen(`
   <div class="kicker">${lbl(1)} <button class="back" onclick="V.landing()">← 이전</button></div>
-  <h1 class="sm">어디로 여행하고 싶으세요?</h1>
-  <p class="sub">가고 싶은 도시나 지역을 적어주세요. 나라 코드도 알려주시면 더 정확해요.</p>
-  <label class="hintline">DESTINATION</label>
-  <input class="text" id="dest" value="${S.destination}" placeholder="예: Istanbul" />
-  <label class="hintline" style="margin-top:18px">COUNTRY (ISO)</label>
-  <input class="text" id="ctry" value="${S.country}" placeholder="예: TR" />
-  <div class="rows" style="margin-top:24px">
-    ${["Istanbul·TR","Cappadocia·TR","Antalya·TR","Seoul·KR","Rome·IT"].map((x,i)=>{
-      const [c,cc]=x.split("·");
-      return `<div class="row" onclick="document.getElementById('dest').value='${c}';document.getElementById('ctry').value='${cc}'">
-        <span class="n">${String(i+1).padStart(2,"0")}</span><span class="label">${c}</span><span class="tag">${cc}</span></div>`;
-    }).join("")}
-  </div>
-  <button class="cta" onclick="
-    S.destination=document.getElementById('dest').value.trim();
-    S.country=document.getElementById('ctry').value.trim();
-    V.q2()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
-};
-
-V.q2 = () => { screen(`
-  <div class="kicker">${lbl(2)} <button class="back" onclick="V.q1()">← 이전</button></div>
   <h1 class="sm">어떤 여행을 꿈꾸시나요?</h1>
   <p class="sub">중복 선택 가능해요. 도슨트가 무엇을 강조할지는 여기서 갈려요.</p>
   <div class="rows">
@@ -381,72 +379,65 @@ V.q2 = () => { screen(`
   ${S.dreamTypes.includes('other') ? `
     <input class="text" placeholder="어떤 여행을 원하시는지 적어주세요" value="${esc(S.dreamOther)}"
       oninput="S.dreamOther=this.value" />` : ""}
-  <button class="cta" ${S.dreamTypes.length?'':'disabled'} style="margin-top:20px" onclick="V.q3()">
+  <button class="cta" ${S.dreamTypes.length?'':'disabled'} style="margin-top:20px" onclick="V.q2()">
     다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 V._toggleDream = (id) => {
   const i = S.dreamTypes.indexOf(id);
   if(i>=0) S.dreamTypes.splice(i,1); else S.dreamTypes.push(id);
-  V.q2();
+  V.q1();
 };
 
-V.q3 = () => { screen(`
-  <div class="kicker">${lbl(3)} <button class="back" onclick="V.q2()">← 이전</button></div>
+V.q2 = () => { screen(`
+  <div class="kicker">${lbl(2)} <button class="back" onclick="V.q1()">← 이전</button></div>
   <h1 class="sm">몇 명이 함께 하나요?</h1>
   <p class="sub">본인을 포함한 전체 인원이에요.</p>
   <input class="text" type="number" min="1" max="30" id="pax" value="${S.pax}" style="font-size:28px" />
   <button class="cta" style="margin-top:20px" onclick="
     S.pax = Math.max(1, Number(document.getElementById('pax').value) || 1);
     S.travellers = S.pax;
-    S.pax === 1 ? V.q5() : V.q4();
+    S.pax === 1 ? V.q4() : V.q3();
   ">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q4 = () => { screen(`
-  <div class="kicker">${lbl(4)} <button class="back" onclick="V.q3()">← 이전</button></div>
+V.q3 = () => { screen(`
+  <div class="kicker">${lbl(3)} <button class="back" onclick="V.q2()">← 이전</button></div>
   <h1 class="sm">누구랑 함께 가세요?</h1>
   <p class="sub">동행에 따라 하루의 밀도와 숙소 스타일을 다르게 짜요.</p>
   <div class="rows">
     ${RELATIONS.map(([ko,id])=>`
-      <div class="row ${S.relation===id?'sel':''}" onclick="S.relation='${id}';V.q4()">
+      <div class="row ${S.relation===id?'sel':''}" onclick="S.relation='${id}';V.q3()">
         <span class="label">${ko}</span></div>`).join("")}
   </div>
   ${S.relation==='other' ? `
     <input class="text" placeholder="직접 입력" value="${esc(S.relationOther)}"
       oninput="S.relationOther=this.value" />` : ""}
-  <button class="cta dark" ${S.relation?'':'disabled'} onclick="V.q5()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+  <button class="cta dark" ${S.relation?'':'disabled'} onclick="V.q4()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q5 = () => {
-  const opts = [futureDate(30), futureDate(58), futureDate(96)];
-  screen(`
-  <div class="kicker">${lbl(5)} <button class="back" onclick="${S.pax===1?'V.q3()':'V.q4()'}">← 이전</button></div>
-  <h1 class="sm">언제 떠나세요?</h1>
-  <p class="sub">벌룬 투어는 가을이 가장 안정적이에요.</p>
-  <div class="rows">
-    ${opts.map((d,i)=>`
-      <div class="row ${(!S.flexible && S.startDate===iso(d))?'sel':''}" onclick="S.startDate='${iso(d)}';S.flexible=false;V.q5()">
-        <span class="label">${ymd(d)} 출발</span><span class="tag">${["OCT","NOV","DEC"][i]||"·"}</span></div>`).join("")}
-    <div class="row ${S.flexible?'sel':''}" onclick="S.flexible=true;S.startDate='${iso(opts[0])}';V.q5()">
-      <span class="label">아직 유동적이에요</span><span class="tag">FLEXIBLE</span></div>
-  </div>
-  <button class="cta dark" ${(!S.startDate&&!S.flexible)?'disabled':''} onclick="V.q6()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+V.q4 = () => { screen(`
+  <div class="kicker">${lbl(4)} <button class="back" onclick="${S.pax===1?'V.q2()':'V.q3()'}">← 이전</button></div>
+  <h1 class="sm">계획하고 있는 일정을 알려주세요</h1>
+  <p class="sub">출국일, 귀국일, 그리고 출발하시는 곳을 알려주시면 항공편도 함께 찾아드릴게요.</p>
+  <label class="hintline">출국일</label>
+  <input class="text" type="date" id="depDate" value="${S.startDate||''}" />
+  <label class="hintline" style="margin-top:18px">여행 후 귀국일</label>
+  <input class="text" type="date" id="retDate" value="${S.endDate||''}" />
+  <label class="hintline" style="margin-top:18px">출발하는 곳 (출발 국가/지역)</label>
+  <input class="text" id="origin" placeholder="예: 서울, 인천" value="${esc(S.origin)}" />
+  <div class="err" id="q4err" style="display:none">출국일 · 귀국일 · 출발지를 모두 입력해 주세요.</div>
+  <button class="cta" style="margin-top:20px" onclick="
+    const dep=document.getElementById('depDate').value, ret=document.getElementById('retDate').value,
+          org=document.getElementById('origin').value.trim();
+    if(!dep || !ret || !org || ret<dep){ document.getElementById('q4err').style.display='block'; return; }
+    S.startDate=dep; S.endDate=ret; S.flexible=false; S.origin=org;
+    S.days = Math.max(1, Math.round((new Date(ret)-new Date(dep))/86400000));
+    V.q5();
+  ">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q6 = () => { screen(`
-  <div class="kicker">${lbl(6)} <button class="back" onclick="V.q5()">← 이전</button></div>
-  <h1 class="sm">얼마나 오래 여행하세요?</h1>
-  <p class="sub">이동 시간을 빼고 실제로 머무는 날이에요.</p>
-  <div class="rows">
-    ${[7,8,10,14].map(n=>`
-      <div class="row ${S.days===n?'sel':''}" onclick="S.days=${n};V.q6()">
-        <span class="label">${n}일</span><span class="tag">${n}D</span></div>`).join("")}
-  </div>
-  <button class="cta dark" onclick="V.q7()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
-};
-
-V.q7 = () => { screen(`
-  <div class="kicker">${lbl(7)} <button class="back" onclick="V.q6()">← 이전</button></div>
+V.q5 = () => { screen(`
+  <div class="kicker">${lbl(5)} <button class="back" onclick="V.q4()">← 이전</button></div>
   <h1 class="sm">1인당 여행 예산은 어느 정도로 생각하세요?</h1>
   <p class="sub">항공/교통, 호텔, 현지 투어·액티비티 예약에 쓸 1인 기준 총 비용이에요. 대략이어도 괜찮고, 모르면 비워두셔도 돼요.</p>
   <label class="hintline">1인당 예산 (USD)</label>
@@ -454,17 +445,17 @@ V.q7 = () => { screen(`
     style="font-size:24px" />
   <div class="rows" style="margin-top:16px">
     ${[800,1500,3000,6000].map(n=>`
-      <div class="row ${S.budget===n?'sel':''}" onclick="S.budget=${n};V.q7()">
+      <div class="row ${S.budget===n?'sel':''}" onclick="S.budget=${n};V.q5()">
         <span class="label">$${n.toLocaleString()}</span></div>`).join("")}
   </div>
   <button class="cta" style="margin-top:12px" onclick="
     const v = Number(document.getElementById('budget').value);
     S.budget = v>0 ? v : null;
-    V.q8()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+    V.q6()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q8 = () => { screen(`
-  <div class="kicker">${lbl(8)} <button class="back" onclick="V.q7()">← 이전</button></div>
+V.q6 = () => { screen(`
+  <div class="kicker">${lbl(6)} <button class="back" onclick="V.q5()">← 이전</button></div>
   <h1 class="sm">필요한 호텔 객실이 있나요?</h1>
   <p class="sub">숙소 배정에 참고할게요. 잘 모르면 비워두셔도 돼요.</p>
   <div class="roomgrid">
@@ -478,17 +469,17 @@ V.q8 = () => { screen(`
   <label class="hintline">기타 (자유롭게)</label>
   <input class="text" placeholder="예: 반려동물 동반 객실" value="${esc(S.roomsOther)}"
     oninput="S.roomsOther=this.value" />
-  <button class="cta" style="margin-top:20px" onclick="V.q9()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+  <button class="cta" style="margin-top:20px" onclick="V.q7()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q9 = () => { screen(`
-  <div class="kicker">${lbl(9)} <button class="back" onclick="V.q8()">← 이전</button></div>
+V.q7 = () => { screen(`
+  <div class="kicker">${lbl(7)} <button class="back" onclick="V.q6()">← 이전</button></div>
   <h1 class="sm">동반자 중 도움이 필요한 분이 있나요?</h1>
   <p class="sub">미리 알면 이동·숙소·현장 대응을 더 세심하게 준비할 수 있어요.</p>
   <div class="rows">
-    <div class="row ${S.accessibility===true?'sel':''}" onclick="S.accessibility=true;V.q9()">
+    <div class="row ${S.accessibility===true?'sel':''}" onclick="S.accessibility=true;V.q7()">
       <span class="label">예</span></div>
-    <div class="row ${S.accessibility===false?'sel':''}" onclick="S.accessibility=false;S.accessibilityNotes=[];V.q9()">
+    <div class="row ${S.accessibility===false?'sel':''}" onclick="S.accessibility=false;S.accessibilityNotes=[];V.q7()">
       <span class="label">아니오</span></div>
   </div>
   ${S.accessibility ? `
@@ -500,42 +491,42 @@ V.q9 = () => { screen(`
     </div>
     <input class="text" placeholder="기타 (직접 입력)" value="${esc(S.accessibilityOther)}"
       oninput="S.accessibilityOther=this.value" />` : ""}
-  <button class="cta" style="margin-top:20px" ${S.accessibility===null?'disabled':''} onclick="V.q10()">
+  <button class="cta" style="margin-top:20px" ${S.accessibility===null?'disabled':''} onclick="V.q8()">
     다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 V._toggleAcc = (ko) => {
   const i = S.accessibilityNotes.indexOf(ko);
   if(i>=0) S.accessibilityNotes.splice(i,1); else S.accessibilityNotes.push(ko);
-  V.q9();
+  V.q7();
 };
 
-V.q10 = () => { screen(`
-  <div class="kicker">${lbl(10)} <button class="back" onclick="V.q9()">← 이전</button></div>
+V.q8 = () => { screen(`
+  <div class="kicker">${lbl(8)} <button class="back" onclick="V.q7()">← 이전</button></div>
   <h1 class="sm">이번 여행이 특별한 이유가 있나요?</h1>
   <p class="sub">있다면 들려주세요. C-Cube Companion이 도울 수 있는 걸 찾아볼게요. 없으면 넘어가셔도 돼요.</p>
   <textarea class="text" placeholder="예: 결혼 10주년 기념 여행이에요" oninput="S.occasion=this.value">${esc(S.occasion)}</textarea>
-  <button class="cta" style="margin-top:16px" onclick="V.q11()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+  <button class="cta" style="margin-top:16px" onclick="V.q9()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q11 = () => { screen(`
-  <div class="kicker">${lbl(11)} <button class="back" onclick="V.q10()">← 이전</button></div>
-  <h1 class="sm">가려야 하는 음식이 있나요?</h1>
+V.q9 = () => { screen(`
+  <div class="kicker">${lbl(9)} <button class="back" onclick="V.q8()">← 이전</button></div>
+  <h1 class="sm">특별한 음식 취향이 있으신가요?</h1>
   <p class="sub">식사 추천과 예약 시 참고할게요.</p>
   <div class="rows">
     ${DIETARY_OPTS.map(([ko,id])=>`
-      <div class="row ${S.dietary===id?'sel':''}" onclick="S.dietary='${id}';V.q11()">
+      <div class="row ${S.dietary===id?'sel':''}" onclick="S.dietary='${id}';V.q9()">
         <span class="label">${ko}</span></div>`).join("")}
-    <div class="row ${S.dietary==='other'?'sel':''}" onclick="S.dietary='other';V.q11()">
+    <div class="row ${S.dietary==='other'?'sel':''}" onclick="S.dietary='other';V.q9()">
       <span class="label">기타</span></div>
   </div>
   ${S.dietary==='other' ? `
     <input class="text" placeholder="예: 땅콩 알레르기" value="${esc(S.dietaryOther)}"
       oninput="S.dietaryOther=this.value" />` : ""}
-  <button class="cta" style="margin-top:16px" onclick="V.q12()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+  <button class="cta" style="margin-top:16px" onclick="V.q10()">다음 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 
-V.q12 = () => { screen(`
-  <div class="kicker">${lbl(12)} <button class="back" onclick="V.q11()">← 이전</button></div>
+V.q10 = () => { screen(`
+  <div class="kicker">${lbl(10)} <button class="back" onclick="V.q9()">← 이전</button></div>
   <h1 class="sm">다음 중 피하고 싶은 게 있나요?</h1>
   <p class="sub">여러 개 골라주세요. 일정의 이동 강도를 조정하는 데 참고할게요.</p>
   <div class="rows">
@@ -548,45 +539,48 @@ V.q12 = () => { screen(`
   ${S.avoid.includes('other') ? `
     <input class="text" placeholder="직접 입력" value="${esc(S.avoidOther)}"
       oninput="S.avoidOther=this.value" />` : ""}
-  <button class="cta" style="margin-top:16px" onclick="V.propose()">여행 만들기 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
+  <button class="cta" style="margin-top:16px" onclick="V.proposeVariants()">여행 추천하기 <span class="ar">→</span></button>`, "TRIP INTERVIEW");
 };
 V._toggleAvoid = (id) => {
   const i = S.avoid.indexOf(id);
   if(i>=0) S.avoid.splice(i,1); else S.avoid.push(id);
-  V.q12();
+  V.q10();
 };
 
-V.propose = async () => {
+function interviewBody(){
+  return {
+    destination:S.destination, country:S.country||null,
+    start_date:S.flexible?null:S.startDate, duration_days:S.days,
+    budget_total:S.budget||null, budget_currency:"USD",
+    dream_types:S.dreamTypes.filter(x=>x!=='other'),
+    dream_other:S.dreamTypes.includes('other') ? (S.dreamOther||null) : null,
+    party_size:S.pax,
+    party_relation:(S.relation && S.relation!=='other') ? S.relation : null,
+    party_relation_other:S.relation==='other' ? (S.relationOther||null) : null,
+    rooms:S.rooms, rooms_other:S.roomsOther||null,
+    accessibility_needed: !!S.accessibility,
+    accessibility_notes: S.accessibility ? S.accessibilityNotes : [],
+    accessibility_other: S.accessibility ? (S.accessibilityOther||null) : null,
+    special_occasion: S.occasion||null,
+    dietary: S.dietary||null,
+    dietary_other: S.dietary==='other' ? (S.dietaryOther||null) : null,
+    avoid: S.avoid.filter(x=>x!=='other'),
+    avoid_other: S.avoid.includes('other') ? (S.avoidOther||null) : null,
+  };
+}
+
+V.proposeVariants = async () => {
   screen(`<div class="kicker">AI</div><h1 class="sm">Traveller DNA 분석 중…</h1>
-    <p class="sub">답해주신 내용을 여행 성향으로 읽고, 공급사 상품과 맞춰보고 있어요.</p>
+    <p class="sub">답해주신 내용을 여행 성향으로 읽고, 공급사 상품과 맞춰 4가지 일정을 짜고 있어요.</p>
     <div class="prog"><i style="width:60%"></i></div>`, "AI ENGINE");
   try{
-    const body = {
-      destination:S.destination, country:S.country||null,
-      start_date:S.flexible?null:S.startDate, duration_days:S.days,
-      budget_total:S.budget||null, budget_currency:"USD",
-      dream_types:S.dreamTypes.filter(x=>x!=='other'),
-      dream_other:S.dreamTypes.includes('other') ? (S.dreamOther||null) : null,
-      party_size:S.pax,
-      party_relation:(S.relation && S.relation!=='other') ? S.relation : null,
-      party_relation_other:S.relation==='other' ? (S.relationOther||null) : null,
-      rooms:S.rooms, rooms_other:S.roomsOther||null,
-      accessibility_needed: !!S.accessibility,
-      accessibility_notes: S.accessibility ? S.accessibilityNotes : [],
-      accessibility_other: S.accessibility ? (S.accessibilityOther||null) : null,
-      special_occasion: S.occasion||null,
-      dietary: S.dietary||null,
-      dietary_other: S.dietary==='other' ? (S.dietaryOther||null) : null,
-      avoid: S.avoid.filter(x=>x!=='other'),
-      avoid_other: S.avoid.includes('other') ? (S.avoidOther||null) : null,
-    };
-    const res = await api("POST","/journeys/propose",body);
-    S.dna = res.traveller_dna; S.profile = res.traveller_profile; S.proposal = res.proposal;
+    const res = await api("POST","/journeys/propose-variants",interviewBody());
+    S.dna = res.traveller_dna; S.profile = res.traveller_profile; S.variants = res.variants;
     V.dna();
   }catch(e){
     screen(`<div class="kicker">AI</div><h1 class="sm">문제가 생겼어요</h1>
       <div class="err">${JSON.stringify(e.payload||e.message,null,2)}</div>
-      <button class="cta" style="margin-top:16px" onclick="V.q12()">다시 시도 <span class="ar">→</span></button>`,"AI ENGINE");
+      <button class="cta" style="margin-top:16px" onclick="V.q10()">다시 시도 <span class="ar">→</span></button>`,"AI ENGINE");
   }
 };
 
@@ -644,8 +638,8 @@ V.dna = () => {
   </div>
   ${conditionsCard(prof)}
   <p style="font-weight:800;margin:16px 0 12px">이게 당신의 여행 스타일인가요?</p>
-  <button class="cta" onclick="V.journey()">맞아요, 여행 만들어주세요 <span class="ar">→</span></button>
-  <button class="cta ghost" style="margin-top:10px" onclick="V.q2()">수정하기</button>`, "TRAVELLER DNA");
+  <button class="cta" onclick="V.variants()">맞아요, 여행 추천해주세요 <span class="ar">→</span></button>
+  <button class="cta ghost" style="margin-top:10px" onclick="V.q1()">수정하기</button>`, "TRAVELLER DNA");
 };
 
 function bookableItems(){
@@ -687,7 +681,202 @@ V.journey = () => {
   <div class="totrow"><span class="k">Estimated total · ${S.travellers}인</span>
     <span class="v">${fmtUSD(p.estimated_total)}</span></div>
   <button class="cta" onclick="V.review()">이대로 좋아요 <span class="ar">→</span></button>
-  <button class="cta ghost" style="margin-top:10px" onclick="V.q2()">말로 바꾸기</button>`, "JOURNEY PROPOSAL");
+  <button class="cta ghost" style="margin-top:10px" onclick="V.q1()">말로 바꾸기</button>`, "JOURNEY PROPOSAL");
+};
+
+// ---------------------------------------------------------------------------
+// 여행 추천하기 — 4 candidate schedules, detail + swappable alternates,
+// pending state -> flight search/booking (ShareValue mock) -> final schedule
+// ---------------------------------------------------------------------------
+function variantTotal(v){
+  return (v.items||[]).reduce((s,it)=> s + Number(it.selling_price||0), 0);
+}
+
+V.variants = () => { screen(`
+  <div class="kicker">AI Journey Options</div>
+  <h1 class="sm">추천 여행 스케줄</h1>
+  <p class="sub">마음에 드는 일정을 눌러서 자세히 보고, 세부 일정을 바꿔볼 수 있어요.</p>
+  ${S.variants.map((v,i)=>`
+    <div class="vcard" onclick="V.variantDetail(${i})">
+      <div class="vh"><span class="vt">${esc(v.theme)}</span><span class="vp">${fmtUSD(variantTotal(v))}</span></div>
+      <div class="vm">${esc(v.theme_reason)}</div>
+      <div class="vitems">${v.items.slice(0,3).map(it=>esc(it.title)).join(" · ")}${v.items.length>3?` 외 ${v.items.length-3}개`:""}</div>
+    </div>`).join("")}
+  <button class="cta ghost" style="margin-top:16px" onclick="V.dna()">← Traveller DNA로</button>`, "JOURNEY OPTIONS");
+};
+
+V.variantDetail = (i) => {
+  S.chosenVariantIdx = i;
+  S.chosenVariant = JSON.parse(JSON.stringify(S.variants[i]));
+  V._renderVariantDetail();
+};
+
+V._renderVariantDetail = () => {
+  const v = S.chosenVariant;
+  const total = variantTotal(v);
+  const byDay = {};
+  v.items.forEach((it,idx)=>{ (byDay[it.day]=byDay[it.day]||[]).push({it,idx}); });
+  const kickSpots = [...new Set(v.items.flatMap(it=>it.kick_spots||[]))];
+  const cautions = [...new Set(v.items.flatMap(it=>it.cautions||[]))];
+  const perks = [];
+  if(v.items.some(it=>it.free_cancellation)) perks.push("무료 취소 가능한 일정이 포함되어 있어요.");
+  if(v.items.some(it=>it.instant_confirmation)) perks.push("즉시 확정되는 일정이 있어 예약 부담이 적어요.");
+  const rated = v.items.filter(it=>it.reviews);
+  if(rated.length) perks.push(`포함된 상품의 여행자 평점 평균은 ${(rated.reduce((s,it)=>s+it.reviews.rating,0)/rated.length).toFixed(1)}점이에요.`);
+  if(!perks.length) perks.push("검증된 공급사 상품으로만 구성했어요.");
+
+  screen(`
+  <div class="kicker">${esc(v.theme)} <button class="back" onclick="V.variants()">← 목록으로</button></div>
+  <h1 class="sm">이 코스를 추천하는 이유</h1>
+  <p class="sub">${esc(v.theme_reason)}</p>
+
+  <div class="block"><div class="h">장점</div>${perks.map(p=>`<div>· ${esc(p)}</div>`).join("")}</div>
+  ${kickSpots.length ? `<div class="block"><div class="h">이 여행에서만 할 수 있는 것 · Kick-spot</div>
+    ${kickSpots.map(k=>`<div>· ${esc(k)}</div>`).join("")}</div>` : ""}
+  ${cautions.length ? `<div class="block warn"><div class="h"><span class="dot">!</span>눈여겨 볼 점 · 주의사항</div>
+    ${cautions.map(c=>`<div>· ${esc(c)}</div>`).join("")}</div>` : ""}
+  ${v.food_picks && v.food_picks.length ? `<div class="block"><div class="h">식도락</div>
+    ${v.food_picks.map(f=>`<div>· ${esc(f)}</div>`).join("")}</div>` : ""}
+
+  <h2 style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:22px 0 4px">상세 일정 · 대체 프로그램 선택 가능</h2>
+  ${Object.keys(byDay).sort((a,b)=>a-b).map(day=>`
+    <div class="seg" style="display:block">
+      <div class="t" style="margin-bottom:6px">Day ${day}</div>
+      ${byDay[day].map(({it,idx})=>`
+        <div style="margin:8px 0">
+          <select class="text" style="font-weight:700" onchange="V._swapItem(${idx}, this)">
+            <option value="${esc(it.product_id)}">${esc(it.title)} — ${it.selling_price?fmtUSD(it.selling_price):"가격 문의"}</option>
+            ${(it.alternates||[]).map(a=>`<option value="${esc(a.product_id)}">${esc(a.title)} — ${a.selling_price?fmtUSD(a.selling_price):"가격 문의"}</option>`).join("")}
+          </select>
+          <div class="m" style="font-size:11px;color:var(--muted);margin-top:3px">${esc(it.rationale||"")}</div>
+        </div>`).join("")}
+    </div>`).join("")}
+
+  <div class="totrow"><span class="k">이 일정의 예상 총 비용 · ${S.travellers}인</span>
+    <span class="v" id="vd-total">${fmtUSD(total)}</span></div>
+  <button class="cta" onclick="V.confirmVariant()">이 일정으로 진행하기 <span class="ar">→</span></button>`, "JOURNEY DETAIL");
+};
+
+V._swapItem = (idx, selectEl) => {
+  const v = S.chosenVariant;
+  const cur = v.items[idx];
+  const newId = selectEl.value;
+  if(newId === cur.product_id) return;
+  const alt = (cur.alternates||[]).find(a=>a.product_id===newId);
+  if(!alt) return;
+  const revertAlt = {
+    product_id:cur.product_id, title:cur.title, selling_price:cur.selling_price,
+    source:cur.source, product_type:cur.product_type,
+  };
+  v.items[idx] = {
+    ...cur, product_id:alt.product_id, title:alt.title, selling_price:alt.selling_price,
+    source:alt.source, product_type:alt.product_type,
+    alternates:[revertAlt, ...(cur.alternates||[]).filter(a=>a.product_id!==newId)],
+    // an alternate hasn't been fully loaded — don't carry over the old item's
+    // docent/itinerary detail as if it belonged to the new one (never invent, §12)
+    docent_poi_ref:null, kick_spots:[], cautions:[], itinerary:[], pickup:null,
+    reviews:null, free_cancellation:false, instant_confirmation:false,
+  };
+  V._renderVariantDetail();
+};
+
+V.confirmVariant = () => {
+  const v = S.chosenVariant;
+  S.proposal = {
+    destination: S.destination, duration_days: S.days, currency: v.currency || "USD",
+    estimated_total: variantTotal(v), items: v.items,
+  };
+  V.pendingBooking();
+};
+
+V.pendingBooking = () => {
+  const v = S.chosenVariant;
+  screen(`
+  <div class="kicker">상품예약 대기</div>
+  <h1 class="sm">일정이 선택됐어요</h1>
+  <p class="sub">항공편을 먼저 확정한 뒤, 현지 일정을 한번에 예약해 드릴게요.</p>
+  <div class="totrow"><span class="k">현지 일정 예상 비용 · ${S.travellers}인</span>
+    <span class="v">${fmtUSD(variantTotal(v))}</span></div>
+  ${v.items.map(it=>`<div class="bk pending"><div><div class="t">${esc(it.title)}</div>
+    <div class="m">Day ${it.day}</div></div><div class="p">예약 대기</div></div>`).join("")}
+  <button class="cta" style="margin-top:16px" onclick="V.flightSearch()">항공편 확인하기 <span class="ar">→</span></button>`,
+  "PENDING");
+};
+
+// ---- flights (ShareValue mock adapter — search -> confirm -> ticket) -----
+const CITY_IATA = {
+  istanbul:"IST", "이스탄불":"IST", seoul:"ICN", "서울":"ICN", incheon:"ICN", "인천":"ICN",
+  busan:"PUS", "부산":"PUS", cappadocia:"NAV", "카파도키아":"NAV", antalya:"AYT",
+  rome:"FCO", "로마":"FCO", tokyo:"NRT", "도쿄":"NRT",
+};
+function toIata(text){
+  if(!text) return null;
+  const t = text.trim();
+  if(/^[A-Za-z]{3}$/.test(t)) return t.toUpperCase();
+  return CITY_IATA[t.toLowerCase().replace(/\s+/g,"")] || null;
+}
+function fmtTime(iso){
+  if(!iso) return "";
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+}
+
+V.flightSearch = async () => {
+  screen(`<div class="kicker">FLIGHTS · ShareValue</div><h1 class="sm">항공편 확인 중…</h1>
+    <div class="prog"><i style="width:50%"></i></div>`, "FLIGHTS");
+  const originIata = toIata(S.origin);
+  const destIata = toIata(S.destination) || "IST";
+  try{
+    const res = await api("POST","/flights/search",{
+      origin: originIata || "ICN", destination: destIata,
+      departure_date: S.startDate, return_date: S.endDate || null, adults: S.pax || 1,
+    });
+    S.flightOffers = res.offers || [];
+    V.flightList(!originIata);
+  }catch(e){
+    screen(`<div class="kicker">FLIGHTS</div><h1 class="sm">항공편을 찾지 못했어요</h1>
+      <div class="err">${JSON.stringify(e.payload||e.message,null,2)}</div>
+      <button class="cta" style="margin-top:16px" onclick="V.pendingBooking()">돌아가기</button>`, "FLIGHTS");
+  }
+};
+
+V.flightList = (guessedOrigin) => { screen(`
+  <div class="kicker">FLIGHTS · ShareValue</div>
+  <h1 class="sm">예약 가능한 항공편</h1>
+  ${guessedOrigin ? `<p class="sub">출발지를 정확히 인식하지 못해 인천(ICN) 기준으로 검색했어요.</p>` : ""}
+  ${S.flightOffers.length ? S.flightOffers.map((o,i)=>`
+    <div class="fcard">
+      <div class="fh"><b>${esc(o.validating_carrier)}</b><span>${fmtUSD(o.total_price)}</span></div>
+      <div class="fm">${o.segments.map(s=>`${s.origin} ${fmtTime(s.departure_time)} → ${s.destination} ${fmtTime(s.arrival_time)}`).join(" · ")}</div>
+      <div class="fm">${esc(o.fare_family||"")}</div>
+      <button class="cta ghost" style="margin-top:8px" onclick="V.confirmFlight(${i})">이 항공편으로 예약할까요? <span class="ar">→</span></button>
+    </div>`).join("") : `<p class="sub">가능한 항공편이 없어요.</p>`}
+  <button class="cta ghost" style="margin-top:10px" onclick="V.pendingBooking()">← 돌아가기</button>`, "FLIGHTS");
+};
+
+V.confirmFlight = async (i) => {
+  const offer = S.flightOffers[i];
+  if(!confirm(`${offer.validating_carrier} 항공편을 ${fmtUSD(offer.total_price)}에 예약할까요?`)) return;
+  screen(`<div class="kicker">FLIGHTS · ShareValue</div><h1 class="sm">항공권 발권 중…</h1>
+    <div class="prog"><i style="width:70%"></i></div>`, "FLIGHTS");
+  try{
+    const idem = "flt-" + Date.now() + "-" + Math.random().toString(36).slice(2,8);
+    const res = await api("POST","/flights/book",
+      { offer, passengers:[{first_name:"Guest", last_name:"Traveller", is_lead:true}], contact_email:null },
+      { "Idempotency-Key": idem });
+    S.flightBooking = res;
+    if(!res.is_confirmed){
+      screen(`<div class="kicker">FLIGHTS</div><h1 class="sm">운임이 변경됐어요</h1>
+        <p class="sub">상태: ${esc(res.status)} — 다른 항공편을 선택해 주세요.</p>
+        <button class="cta" style="margin-top:16px" onclick="V.flightList(false)">항공편 다시 보기</button>`, "FLIGHTS");
+      return;
+    }
+    V.booking();
+  }catch(e){
+    screen(`<div class="kicker">FLIGHTS</div><h1 class="sm">예약에 실패했어요</h1>
+      <div class="err">${JSON.stringify(e.payload||e.message,null,2)}</div>
+      <button class="cta" style="margin-top:16px" onclick="V.flightList(false)">돌아가기</button>`, "FLIGHTS");
+  }
 };
 
 function itemBadges(it){
@@ -835,12 +1024,19 @@ V.booked = () => {
   const end = new Date(start); end.setDate(end.getDate()+S.days-1);
   const confirmed = S.bookings.filter(r=>r.b.is_confirmed);
   screen(`
-  <div class="kicker">My Journey · Booked</div>
+  <div class="kicker">최종 여행 스케줄표${S.flightBooking?" · Flight + Journey":""}</div>
   <h1 class="sm">MY ${dest}<br/>JOURNEY</h1>
   <p class="sub">${S.days} Days · ${ymd(start).slice(5)} – ${ymd(end).slice(5)} · ${S.travellers}인</p>
+  ${S.flightBooking ? `
+  <div class="fcard" style="margin:14px 0">
+    <div class="fh"><b>✈️ ${esc(S.flightBooking.title||"항공편")}</b>
+      <span class="pill ${S.flightBooking.is_confirmed?'':'mut'}">${esc(S.flightBooking.status)}</span></div>
+    <div class="fm">${(S.flightBooking.segments||[]).map(s=>`${esc(s.origin)} ${fmtTime(s.departure_time)} → ${esc(s.destination)} ${fmtTime(s.arrival_time)}`).join(" · ")}</div>
+    <div class="fm">PNR ${esc(S.flightBooking.supplier_booking_id||"—")} · ${S.flightBooking.total_price?fmtUSD(S.flightBooking.total_price):""}</div>
+  </div>` : ""}
   <div class="rule"></div>
   <div class="totrow" style="border-top:0;padding-top:14px;margin-top:8px">
-    <span class="k">Confirmed</span>
+    <span class="k">현지 일정 Confirmed</span>
     <span class="v">${confirmed.length} / ${S.bookings.length}</span>
   </div>
   ${S.bookings.map(({it,b})=>{
