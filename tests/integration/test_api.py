@@ -69,6 +69,51 @@ async def test_journey_proposal_endpoint(client) -> None:
     body = r.json()
     assert body["traveller_dna"]["culture"] == 90
     assert body["proposal"]["items"]
+    # richer interview fields are optional — defaults come back sane
+    prof = body["traveller_profile"]
+    assert prof["travel_pace"] == "balanced"
+    assert prof["walking_level"] == 3
+    assert prof["party_size"] == 1
+
+
+async def test_journey_proposal_carries_the_full_interview_through(client) -> None:
+    r = await client.post(
+        "/journeys/propose",
+        json={
+            "destination": "Istanbul",
+            "country": "TR",
+            "duration_days": 3,
+            "dream_types": ["adventure", "food", "other"],
+            "dream_other": "폐허 탐방",
+            "party_size": 4,
+            "party_relation": "spouse_kids",
+            "rooms": {"single": 0, "double": 1, "triple": 1},
+            "rooms_other": "유아용 침대 필요",
+            "accessibility_needed": True,
+            "accessibility_notes": ["갓난아이 동반"],
+            "special_occasion": "아이 첫 해외여행",
+            "dietary": "halal",
+            "avoid": ["long_walking", "hiking"],
+        },
+    )
+    assert r.status_code == 200
+    body = r.json()
+    # dream types feed the DNA (adventure axis boosted; "other" invents nothing)
+    assert body["traveller_dna"]["adventure"] == 90
+
+    prof = body["traveller_profile"]
+    assert prof["party_size"] == 4
+    assert prof["party_relation"] == "spouse_kids"
+    assert prof["rooms"] == {"single": 0, "double": 1, "triple": 1}
+    assert prof["rooms_other"] == "유아용 침대 필요"
+    assert prof["accessibility_needed"] is True
+    assert prof["accessibility_notes"] == ["갓난아이 동반"]
+    assert prof["special_occasion"] == "아이 첫 해외여행"
+    assert prof["dietary"] == "halal"
+    assert prof["avoid"] == ["long_walking", "hiking"]
+    # spouse_kids + accessibility -> slower pace, higher comfort (derive_traits)
+    assert prof["travel_pace"] == "slow"
+    assert prof["comfort_level"] == "premium"
 
 
 async def test_booking_endpoint_requires_idempotency_key(client) -> None:

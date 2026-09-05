@@ -61,6 +61,26 @@ class TravellerProfile(BaseModel):
     preferred_destinations: list[str] = Field(default_factory=list)
     travel_history: list[str] = Field(default_factory=list)
 
+    # ---- richer interview signals (spec §11) — captured for display, quoting,
+    # and SITE/Business hand-off. NOT yet used to filter/rank supplier products:
+    # our mock inventory carries no reliable dietary/accessibility attributes,
+    # and claiming a filter we can't back would violate "never invent" (§12).
+    dream_types: list[str] = Field(default_factory=list)
+    dream_other: str | None = None
+    party_relation: str | None = None
+    party_relation_other: str | None = None
+    party_size: int = 1
+    rooms: dict[str, int] = Field(default_factory=dict)
+    rooms_other: str | None = None
+    accessibility_needed: bool = False
+    accessibility_notes: list[str] = Field(default_factory=list)
+    accessibility_other: str | None = None
+    special_occasion: str | None = None
+    dietary: str | None = None
+    dietary_other: str | None = None
+    avoid: list[str] = Field(default_factory=list)
+    avoid_other: str | None = None
+
 
 def dna_from_interview(interests: list[str], *, emphasis: dict[str, int] | None = None) -> TravellerDNA:
     """Very small deterministic scorer. Real scoring is the AI engine's job."""
@@ -73,3 +93,83 @@ def dna_from_interview(interests: list[str], *, emphasis: dict[str, int] | None 
             base = 90
         scores[axis] = max(0, min(100, base + emphasis.get(axis, 0)))
     return TravellerDNA(scores=scores)
+
+
+# --------------------------------------------------------------------------- #
+# "어떤 여행을 꿈꾸시나요?" -> DNA axes. Unrecognised / free-text answers apply
+# no boost rather than guess one (never invent, §12) — they're still carried
+# on the profile verbatim (`dream_other`) for display and later AI use.
+# --------------------------------------------------------------------------- #
+_DREAM_TO_AXES: dict[str, tuple[str, ...]] = {
+    "adventure": ("adventure",),
+    "activity": ("adventure", "nature"),
+    "culture_history": ("culture", "history"),
+    "food": ("food",),
+    "relax": ("relaxation", "wellness"),
+    "local_life": ("culture", "nature"),
+    "bucket_list": (),
+    "romantic": ("relaxation",),
+    "family_safe": ("relaxation",),
+    "shopping": ("shopping",),
+    "other": (),
+}
+
+
+def axes_from_dream_types(dream_types: list[str]) -> list[str]:
+    axes: list[str] = []
+    for d in dream_types:
+        for axis in _DREAM_TO_AXES.get(d.lower().strip(), ()):
+            if axis not in axes:
+                axes.append(axis)
+    return axes
+
+
+# a slower / more accessible trip for these; not a value judgement, just what
+# the traveller told us (family/companion pace, or an explicit care need)
+_SLOWS_THE_TRIP = {"spouse_kids", "parents_siblings", "pet"}
+_LIFTS_COMFORT = {"spouse_kids"}
+_ACTIVE_DREAMS = {"adventure", "activity"}
+_WALK_AVERSE = {"long_walking", "hiking", "crowded_walk"}
+
+
+def derive_traits(
+    *,
+    dream_types: list[str] | None = None,
+    party_relation: str | None = None,
+    avoid: list[str] | None = None,
+    accessibility_needed: bool = False,
+) -> tuple[TravelPace, int, ComfortLevel]:
+    """Pace / walking / comfort from what the interview actually captured —
+    replaces the old client-side "guess from companion type" table (a
+    documented Companion gap). Still a deterministic stand-in for the AI
+    engine, but grounded in the traveller's own answers rather than a lookup.
+    """
+    dream_types = dream_types or []
+    avoid = avoid or []
+
+    walking = 3
+    if any(d in _ACTIVE_DREAMS for d in dream_types):
+        walking += 1
+    if any(a in _WALK_AVERSE for a in avoid):
+        walking -= 2
+    if party_relation in _SLOWS_THE_TRIP or accessibility_needed:
+        walking -= 1
+    walking = max(1, min(5, walking))
+
+    if walking >= 4:
+        pace = TravelPace.PACKED
+    elif walking <= 2:
+        pace = TravelPace.SLOW
+    else:
+        pace = TravelPace.BALANCED
+
+    comfort = ComfortLevel.STANDARD
+    if (
+        accessibility_needed
+        or party_relation in _LIFTS_COMFORT
+        or "romantic" in dream_types
+        or "family_safe" in dream_types
+    ):
+        comfort = ComfortLevel.PREMIUM
+
+    return pace, walking, comfort

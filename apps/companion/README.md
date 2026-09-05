@@ -2,8 +2,8 @@
 
 Consumer-facing AI personalized FIT travel app (spec §1 / §13).
 
-    Home → Trip Interview → Traveller DNA → AI Journey Proposal
-         → Journey Review → Booking → My Journey
+    Home → Trip Interview (12 short-answer questions) → Traveller DNA
+         → AI Journey Proposal → Journey Review → Booking → My Journey
 
 ## Product vision (beyond this prototype)
 
@@ -29,11 +29,47 @@ backend at `GET /companion` when `CCUBE_DEBUG=true`. The shipping Companion app
 will be a separate codebase (React Native / native Android); this exists so the
 end-to-end journey can be exercised against real backend data today.
 
-Screens reproduced from the design: Landing · Trip Interview Q1–Q5
-(destination / companions / date / duration / interests) · Traveller DNA ·
-AI Journey Proposal · Journey Review · Booking · Booking Processing ·
-My Journey (Booked) · Today. Visual language: the "Modernist" theme
-(off-white, near-black, red `#e5401e`, bordered blocks, Android phone frame).
+Screens reproduced from the design: Landing · Trip Interview Q1–Q12
+(destination / dream trip type / party size / who's coming / date / duration /
+per-person budget / hotel rooms / accessibility needs / special occasion /
+dietary / things to avoid) · Traveller DNA · AI Journey Proposal · Journey
+Review · Booking · Booking Processing · My Journey (Booked) · Today. Visual
+language: the "Modernist" theme (off-white, near-black, red `#e5401e`,
+bordered blocks, Android phone frame).
+
+### Trip Interview — one short-answer question per screen
+
+12 questions (11 for a solo traveller — "who's coming" is skipped), each a
+pick or a number so the interview stays quick without giving up signal:
+
+1. 어디로 여행하고 싶으세요? (destination)
+2. 어떤 여행을 꿈꾸시나요? (dream trip type, multi-select + free text)
+3. 몇 명이 함께 하나요? (party size)
+4. 누구랑 함께 가세요? (relation — skipped when party size is 1)
+5. 언제 떠나세요? (date)
+6. 얼마나 오래 여행하세요? (duration)
+7. 1인당 여행 예산 (per-person budget — flight/transport, hotel, local
+   bookings; feeds `SearchRequest.budget_max`, so it actually shapes ranking,
+   not just displayed)
+8. 필요한 호텔 객실 (room mix)
+9. 동반자 중 도움이 필요한 분이 있나요? (accessibility / care needs)
+10. 이번 여행이 특별한 이유 (free text)
+11. 가려야 하는 음식 (dietary)
+12. 피하고 싶은 것 (avoid — long walking, hiking, long transfers, crowded
+    walking tours)
+
+`POST /journeys/propose` (`backend/api/routers/journeys.py`) carries every
+field through to `TravellerProfile` (`backend/travellers/dna.py`) and returns
+a `traveller_profile` block the Traveller DNA screen renders back as a
+"여행 조건 요약" card, so the traveller can confirm what was captured.
+**Pace / walking level / comfort** are now derived server-side from the dream
+type + relation + avoid answers (`derive_traits`) instead of a client-side
+lookup table keyed by companion type — this closes the gap noted below.
+
+Dietary / accessibility / room needs are captured and returned for display and
+SITE/Business hand-off, but **do not yet filter or rank supplier products** —
+the mock inventory carries no reliable attribute data to back a compliance
+claim (never invent, spec §12). That's a documented seam, not an oversight.
 
 > When the production design is exported (or the `.dc.html` artboards are
 > handed over), replace this file with the real build — the `/companion`
@@ -78,7 +114,8 @@ TravelShop / MyRealTrip:
   adapter still returns day-activity slots, so Q3 "언제 떠나세요?" is still
   free date entry, not a departure picker.
 - Prices show in **USD** (mock TravelShop inventory) rather than KRW.
-- `TravelPace / Walking / Comfort` are inferred client-side from the
-  "누구와 함께" answer; the interview will capture them directly later.
 - Only TravelShop items are bookable end-to-end (MyRealTrip has no booking
   capability yet — spec §2.2).
+- ~~`TravelPace / Walking / Comfort` are inferred client-side~~ — **closed**:
+  the interview now captures dream type / relation / avoid directly and
+  `derive_traits` computes these server-side.
