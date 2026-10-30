@@ -55,12 +55,14 @@ class Settings(BaseSettings):
     default_service_fee: float = 0.0
 
     @model_validator(mode="after")
-    def _validate_production_security(self) -> "Settings":
+    def _validate_production_security(self) -> Settings:
         if self.env.strip().lower() in {"prod", "production"}:
             if self.debug:
                 raise ValueError("CCUBE_DEBUG must be false in production")
             if len(self.jwt_secret) < 32 or self.jwt_secret.startswith("dev-only-insecure"):
-                raise ValueError("CCUBE_JWT_SECRET must be a unique secret of at least 32 characters in production")
+                raise ValueError(
+                    "CCUBE_JWT_SECRET must be a unique secret of at least 32 characters in production"
+                )
         return self
 
     @field_validator("cors_origins", mode="before")

@@ -42,7 +42,7 @@ _SITE_DIR = Path(__file__).resolve().parents[3] / "apps" / "site"
 _DASHBOARD_FILE = _SITE_DIR / "index.html"
 _MANIFEST_FILE = _SITE_DIR / "manifest.webmanifest"
 _WORKER_FILE = _SITE_DIR / "sw.js"
-_ICON_FILE = _SITE_DIR / "icon.svg""
+_ICON_FILE = _SITE_DIR / "icon.svg"
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -145,7 +145,11 @@ async def site_manifest() -> FileResponse:
 
 @router.get("/sw.js", include_in_schema=False)
 async def site_service_worker() -> FileResponse:
-    return FileResponse(_WORKER_FILE, media_type="application/javascript", headers={"Service-Worker-Allowed": "/site/", "Cache-Control": "no-cache"})
+    return FileResponse(
+        _WORKER_FILE,
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/site/", "Cache-Control": "no-cache"},
+    )
 
 
 @router.get("/icon.svg", include_in_schema=False)
