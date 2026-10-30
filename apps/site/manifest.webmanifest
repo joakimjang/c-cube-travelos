@@ -1,0 +1,19 @@
+{
+  "id": "/site",
+  "name": "C-Cube SITE / DMC",
+  "short_name": "C-Cube SITE",
+  "description": "C-Cube SITE / DMC workflow dashboard",
+  "start_url": "/site/",
+  "scope": "/site/",
+  "display": "standalone",
+  "background_color": "#f2f7f4",
+  "theme_color": "#1f7a55",
+  "icons": [
+    {
+      "src": "/site/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

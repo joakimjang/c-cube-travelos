@@ -33,7 +33,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install project
-        run: uv pip install --system ".[dev]"
+        run: uv pip install ".[dev]"
 
       - name: Lint
         run: ruff check .

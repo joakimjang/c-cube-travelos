@@ -12,7 +12,7 @@ from pathlib import Path
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +38,11 @@ from database.session import get_session
 
 router = APIRouter(prefix="/site", tags=["site"])
 
-_DASHBOARD_FILE = Path(__file__).resolve().parents[3] / "apps" / "site" / "index.html"
+_SITE_DIR = Path(__file__).resolve().parents[3] / "apps" / "site"
+_DASHBOARD_FILE = _SITE_DIR / "index.html"
+_MANIFEST_FILE = _SITE_DIR / "manifest.webmanifest"
+_WORKER_FILE = _SITE_DIR / "sw.js"
+_ICON_FILE = _SITE_DIR / "icon.svg"
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -131,6 +135,26 @@ class CloseIn(BaseModel):
     summary: str | None = None
     nps: float | None = None
     objectives_result: dict | None = None
+
+
+# ---- installable mobile shell --------------------------------------------- #
+@router.get("/manifest.webmanifest", include_in_schema=False)
+async def site_manifest() -> FileResponse:
+    return FileResponse(_MANIFEST_FILE, media_type="application/manifest+json")
+
+
+@router.get("/sw.js", include_in_schema=False)
+async def site_service_worker() -> FileResponse:
+    return FileResponse(
+        _WORKER_FILE,
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/site/", "Cache-Control": "no-cache"},
+    )
+
+
+@router.get("/icon.svg", include_in_schema=False)
+async def site_icon() -> FileResponse:
+    return FileResponse(_ICON_FILE, media_type="image/svg+xml")
 
 
 # ---- dashboard ---------------------------------------------------------- #
