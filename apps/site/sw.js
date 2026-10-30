@@ -1,5 +1,5 @@
 const CACHE = "ccube-site-shell-v1";
-const SHELL = "/site";
+const SHELL = "/site/";
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.add(SHELL)));
   self.skipWaiting();

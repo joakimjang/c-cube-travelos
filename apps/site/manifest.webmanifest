@@ -3,7 +3,7 @@
   "name": "C-Cube SITE / DMC",
   "short_name": "C-Cube SITE",
   "description": "C-Cube SITE / DMC workflow dashboard",
-  "start_url": "/site",
+  "start_url": "/site/",
   "scope": "/site/",
   "display": "standalone",
   "background_color": "#f2f7f4",
