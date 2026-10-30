@@ -4,6 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>C-Cube SITE / DMC</title>
+<meta name="theme-color" content="#1f7a55" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="C-Cube SITE" />
+<link rel="manifest" href="/site/manifest.webmanifest" />
+<link rel="icon" href="/site/icon.svg" type="image/svg+xml" />
 <style>
   :root{
     --ink:#132a1f; --paper:#fff; --wash:#f2f7f4; --line:#dde7e1; --muted:#5f7168;
@@ -59,6 +64,7 @@
   .muted{color:var(--muted);}
   pre{background:var(--wash);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:11px;max-height:220px;}
   .err{color:var(--bad);white-space:pre-wrap;font-family:var(--mono);font-size:12px;margin-top:8px;}
+  @media (max-width: 720px) { header{padding:10px 14px;flex-wrap:wrap;} .wrap{display:block;min-height:calc(100vh - 52px);} nav{display:flex;gap:2px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px 8px;position:sticky;top:0;z-index:5;} nav a{flex:none;padding:10px 12px;border-left:0;border-bottom:3px solid transparent;white-space:nowrap;} nav a.on{border-left:0;border-bottom-color:var(--brand);} main{max-width:none;padding:18px 14px 40px;} .panel{padding:14px;overflow-x:auto;} table{min-width:620px;} input,select,textarea,button{font-size:16px;} button{min-height:44px;} }
 </style>
 </head>
 <body>
@@ -496,5 +502,6 @@ async function loadModules(){
 loadClients();
 loadModules();
 </script>
+<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/site/sw.js", {scope:"/site/"}));</script>
 </body>
 </html>

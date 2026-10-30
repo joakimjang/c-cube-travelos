@@ -124,3 +124,8 @@ real API contracts are confirmed.
 
 See [docs/DEFINITION_OF_DONE.md](docs/DEFINITION_OF_DONE.md) for the spec §35
 checklist mapped to files and tests.
+
+
+## Public deployment and mobile access
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the Render Blueprint, production settings, current cost estimate, and phone installation steps. The SITE dashboard is installable as a PWA on Android and iPhone. Workflow APIs remain role-protected when debug mode is disabled.
