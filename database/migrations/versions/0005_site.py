@@ -121,7 +121,7 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(
             ["supplier_contract_id"], ["site_supplier_contracts.id"],
-            name="fk_site_program_components_supplier_contract_id_site_supplier_contracts",
+            name="fk_site_prog_comp_contract",
             ondelete="SET NULL",
         ),
     )
