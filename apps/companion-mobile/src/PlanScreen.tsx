@@ -97,6 +97,47 @@ const CityRow = ({ idx, city, nights, desc }: { idx: number; city: string; night
   </View>
 );
 
+// 참고 디자인 07(최종 확인)의 "DAY 1 … DAY N" 형태 — 도시별 박수를 날짜별 행으로 펼친다.
+// plan.ts는 도시당 활동 설명만 주고 "어느 날 무엇"까지는 안 주므로, 도시 체류일 동안
+// 그 도시의 활동 목록을 순서대로 돌려써서 하루에 하나씩 보여주는 근사치다.
+type DayEntry = { day: number; title: string; date: string; count: number; bookings: number };
+function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: string[] }[], chosen: Rec[]): DayEntry[] {
+  const rows: DayEntry[] = [];
+  let day = 0;
+  plan.forEach(c => {
+    const bookings = chosen.filter(r => r.city === c.city).length;
+    for (let i = 0; i < c.nights; i++) {
+      day++;
+      rows.push({
+        day, date: addDaysStr(p.depDate, day - 1),
+        title: i === 0 ? `${c.city} 도착` : (c.plan[i % c.plan.length] ?? c.city),
+        count: 1, bookings,
+      });
+    }
+  });
+  day++;
+  rows.push({
+    day, date: addDaysStr(p.depDate, day - 1),
+    title: `${p.retFrom} → ${p.retTo}`,
+    count: 1, bookings: chosen.filter(r => r.kind === 'flight').length,
+  });
+  return rows;
+}
+const koDate = (iso: string) => {
+  const d = parseDate(iso);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일(${d.toLocaleDateString('ko-KR', { weekday: 'short' })})`;
+};
+const DayRow = ({ row, today }: { row: DayEntry; today: string }) => (
+  <View style={[s.cityRow, row.date === today && { backgroundColor: C.accentSoft }]}>
+    <Text style={s.cityNo}>DAY {row.day}</Text>
+    <View style={{ flex: 1 }}>
+      <Text style={s.title}>{row.title}</Text>
+      <Text style={s.mute}>{koDate(row.date)} · {row.count}개 일정{row.bookings ? ` · ${row.bookings}건 예약 확정` : ''}</Text>
+    </View>
+    <Text style={s.mute}>›</Text>
+  </View>
+);
+
 const STYLE_EN: Record<string, string> = {
   관광: 'SIGHTSEEING', '명소 방문': 'LANDMARKS', '맛집 투어': 'FOOD', 순례: 'PILGRIMAGE',
   트래킹: 'TREKKING', 휴양: 'RELAXATION', 출장: 'BUSINESS', 액티비티: 'ACTIVITY', 견학: 'TOUR',
@@ -422,8 +463,8 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
 
         {itin && (
           <Card>
-            <Text style={s.eyebrow}>JOURNEY PROPOSAL</Text>
-            {plan.map((c, idx) => <CityRow key={c.city} idx={idx} city={c.city} nights={c.nights} desc={c.plan.join(' · ')} />)}
+            <Text style={s.eyebrow}>DAY BY DAY · 총 {plan.reduce((a, c) => a + c.nights, 0) + 1}일</Text>
+            {buildDayRows(p, plan, chosen).map(row => <DayRow key={row.day} row={row} today={fmtDate(new Date())} />)}
           </Card>
         )}
 
