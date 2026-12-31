@@ -4,10 +4,10 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SITES, won } from './data';
 import {
-  CATALOG, COMPANIONS, DIET, Half, ITINERARIES, MOBILITY, Profile, Rec, STYLES, Trip,
+  CATALOG, COMPANIONS, DIET, ITINERARIES, MOBILITY, Profile, Rec, STYLES, Trip,
   defaultSelection, evalItem, fmtDate, flightItems, nightsByCity, parseDate, rankItineraries, totalNights,
 } from './plan';
-import { Bar, Btn, C, Card, Chip, Eyebrow, H, Stepper, s } from './ui';
+import { Bar, Btn, C, Card, Chip, Eyebrow, H, ListRow, Stepper, s } from './ui';
 
 // 한 화면에 한 가지 결정만 — 단계를 잘게 나눠 각 화면이 하나의 질문에 집중하게 한다
 export const STEP = {
@@ -18,19 +18,23 @@ const LAST_STEP = STEP_LABELS.length - 1;
 
 const toggleIn = (arr: string[], v: string) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 
-// 선택한 스타일 + 배려 사항으로 Traveller DNA 점수를 계산한다
+// 선택한 스타일 + 배려 사항으로 Traveller DNA 점수를 계산한다 — 축을 세분화해 참고 디자인만큼 풍부하게 보여준다
 const DNA_AXES: { k: string; from: string[] }[] = [
-  { k: 'CULTURE', from: ['관광', '명소 방문', '견학', '순례'] },
+  { k: 'CULTURE', from: ['관광', '명소 방문'] },
+  { k: 'HISTORY', from: ['견학', '순례'] },
   { k: 'FOOD', from: ['맛집 투어'] },
-  { k: 'ADVENTURE', from: ['액티비티', '트래킹'] },
+  { k: 'ADVENTURE', from: ['액티비티'] },
+  { k: 'ACTIVITY', from: ['트래킹'] },
   { k: 'RELAXATION', from: ['휴양'] },
   { k: 'BUSINESS', from: ['출장'] },
 ];
 export function dnaScores(p: Profile) {
   const rows = DNA_AXES.map(a => {
     const hit = a.from.filter(x => p.styles.includes(x)).length;
-    return { k: a.k, v: hit ? Math.min(98, 70 + hit * 12 + (a.k === 'CULTURE' ? 4 : 0)) : 22 };
+    return { k: a.k, v: hit ? Math.min(98, 70 + hit * 20) : 22 };
   });
+  rows.push({ k: 'FOR KIDS', v: p.mobility.includes('아이 동반') ? 88 : 20 });
+  rows.push({ k: 'FOR SENIORS', v: p.mobility.includes('노년 부모 동반') ? 88 : 20 });
   const easy = p.mobility.some(m => ['오래 걷기 불편', '노년 부모 동반', '휠체어 이용', '아이 동반'].includes(m));
   const active = p.styles.includes('액티비티') || p.styles.includes('트래킹');
   return {
@@ -47,8 +51,16 @@ function Dna({ p }: { p: Profile }) {
       <Text style={s.eyebrow}>TRAVELLER DNA</Text>
       {d.rows.map(r => <Bar key={r.k} label={r.k} v={r.v} />)}
       <View style={s.row}>
-        {[['TRAVEL PACE', d.pace], ['WALKING', d.walking], ['COMFORT', d.comfort]].map(([k, v]) => (
-          <View key={k} style={{ flex: 1, minWidth: 90 }}><Text style={s.label}>{k}</Text><Text style={s.title}>{v}</Text></View>
+        {[
+          ['TRAVEL PACE', d.pace, d.pace === 'Active' ? '쉬는 시간보다 활동이 많아요' : d.pace === 'Relaxed' ? '오후엔 쉬는 시간' : '활동과 휴식의 균형'],
+          ['WALKING', d.walking, d.walking === 'Low' ? '이동을 최소화해요' : d.walking === 'High' ? '하루 6km 이상' : '적당히 걸어요'],
+          ['COMFORT', d.comfort, d.comfort === 'High' ? '가족실·짧은 이동' : '기본 편의 수준'],
+        ].map(([k, v, c]) => (
+          <View key={k} style={{ flex: 1, minWidth: 90 }}>
+            <Text style={s.label}>{k}</Text>
+            <Text style={s.title}>{v}</Text>
+            <Text style={s.mute}>{c}</Text>
+          </View>
         ))}
       </View>
     </Card>
@@ -73,12 +85,97 @@ function DateField({ value, onChange, min }: { value: string; onChange: (v: stri
   );
 }
 
-const HalfPick = ({ value, onChange }: { value: Half; onChange: (h: Half) => void }) => (
-  <View style={s.row}>
-    <Chip label="오전" on={value === 'AM'} onPress={() => onChange('AM')} />
-    <Chip label="오후" on={value === 'PM'} onPress={() => onChange('PM')} />
+// 참고 디자인의 "01 ISTANBUL · 3N" 형태 — 일정 후보 미리보기와 최종 확인 화면에서 함께 쓴다
+const CityRow = ({ idx, city, nights, desc }: { idx: number; city: string; nights: number; desc: string }) => (
+  <View style={s.cityRow}>
+    <Text style={s.cityNo}>{String(idx + 1).padStart(2, '0')}</Text>
+    <View style={{ flex: 1 }}>
+      <Text style={s.title}>{city.toUpperCase()}</Text>
+      <Text style={s.mute}>{desc}</Text>
+    </View>
+    <Text style={s.cityBadge}>{nights}N</Text>
   </View>
 );
+
+const STYLE_EN: Record<string, string> = {
+  관광: 'SIGHTSEEING', '명소 방문': 'LANDMARKS', '맛집 투어': 'FOOD', 순례: 'PILGRIMAGE',
+  트래킹: 'TREKKING', 휴양: 'RELAXATION', 출장: 'BUSINESS', 액티비티: 'ACTIVITY', 견학: 'TOUR',
+};
+
+// 출발일을 귀가일 이후로 옮기면 귀가일을 함께 밀어준다
+function nightsBetweenSafe(dep: string, ret: string) {
+  if (parseDate(ret) > parseDate(dep)) return ret;
+  const d = parseDate(dep); d.setDate(d.getDate() + 7);
+  return fmtDate(d);
+}
+const addDaysStr = (base: Date | string, n: number) => {
+  const d = typeof base === 'string' ? parseDate(base) : new Date(base);
+  d.setDate(d.getDate() + n);
+  return fmtDate(d);
+};
+
+// Q1/5 참고 화면처럼 목적지를 여러 곳 적을 수 있는 목록으로 입력받는다 (trip.destination엔 그대로 "·"로 합쳐 저장)
+function DestinationStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
+  const rows = trip.destination ? trip.destination.split('·').map(x => x.trim()) : [''];
+  if (rows.length === 0) rows.push('');
+  const commit = (next: string[]) =>
+    setTrip({ ...trip, destination: next.map(x => x.trim()).filter(Boolean).join(' · '), itineraryId: null, selected: [] });
+  const setRow = (i: number, v: string) => { const next = [...rows]; next[i] = v; commit(next); };
+  return (
+    <Card>
+      <Text style={s.label}>어디로 여행하고 싶으세요?</Text>
+      <Text style={s.mute}>가고 싶은 도시나 지역을 적어주세요. 한 곳만 적어도 괜찮아요.</Text>
+      {rows.map((v, i) => (
+        <View key={i} style={[s.row, { marginTop: 8 }]}>
+          <Text style={[s.label, { marginTop: 0 }]}>{String(i + 1).padStart(2, '0')}</Text>
+          <TextInput style={[s.input, { flex: 1 }]} value={v} placeholder={`지역 ${i + 1} (선택)`} onChangeText={t => setRow(i, t)} />
+        </View>
+      ))}
+      {rows.length < 5 && (
+        <Pressable onPress={() => commit([...rows, ''])} style={[s.row, { justifyContent: 'space-between', marginTop: 8 }]}>
+          <Text style={[s.title, { color: C.soft }]}>+ 더 입력하기</Text>
+          <Text style={s.label}>ADD FIELD</Text>
+        </Pressable>
+      )}
+      <Text style={s.mute}>비워두어도 괜찮아요. 아직 정하지 못했다면 모두 비운 채로 다음을 누르세요.</Text>
+    </Card>
+  );
+}
+
+// Q3·Q4/5 참고 화면처럼 날짜·기간을 자유 입력 대신 선택 목록으로 고르게 한다
+function DatesStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
+  const p = trip.profile;
+  const nights = totalNights(p);
+  const setP = (patch: Partial<Profile>) => setTrip({ ...trip, profile: { ...p, ...patch }, itineraryId: null, selected: [] });
+  const depPresets = [30, 60, 90].map(n => addDaysStr(new Date(), n));
+  const monthOf = (dstr: string) => parseDate(dstr).toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+  const [manual, setManual] = useState(!depPresets.includes(p.depDate));
+  const pickDep = (v: string) => { setManual(false); setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) }); };
+  const durations = [7, 8, 10, 14];
+  return (
+    <>
+      <Card>
+        <Text style={s.label}>언제 떠나세요?</Text>
+        <View style={s.listWrap}>
+          {depPresets.map(d => <ListRow key={d} label={`${d} 출발`} caption={monthOf(d)} on={!manual && p.depDate === d} onPress={() => pickDep(d)} />)}
+          <ListRow label="직접 입력" caption="CUSTOM" on={manual} onPress={() => setManual(true)} />
+        </View>
+        {manual && <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />}
+      </Card>
+      <Card>
+        <Text style={s.label}>얼마나 오래 여행하세요?</Text>
+        <Text style={s.mute}>이동 시간을 빼고 실제로 머무는 박수예요.</Text>
+        <View style={s.listWrap}>
+          {durations.map(n => (
+            <ListRow key={n} label={`${n - 1}박 ${n}일`} caption={`${n}D`} on={nights === n - 1}
+              onPress={() => setP({ retDate: addDaysStr(p.depDate, n - 1) })} />
+          ))}
+        </View>
+      </Card>
+      <Text style={nights >= 1 ? s.sub : s.warn}>{nights >= 1 ? `${p.depDate} → ${p.retDate}` : '여행 기간을 선택해 주세요'}</Text>
+    </>
+  );
+}
 
 const ItemRow = ({ r, on, onPress, hint }: { r: Rec; on: boolean; onPress: () => void; hint: string }) => (
   <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
@@ -116,14 +213,7 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
       <H>여행 일정 만들기</H>
       <View style={s.progress}>{STEP_LABELS.map((t, i) => <View key={t} style={[s.seg, i <= step && { backgroundColor: C.accent }]} />)}</View>
 
-      {step === STEP.DEST && (
-        <Card>
-          <Text style={s.label}>여행 국가 · 행선지</Text>
-          <TextInput style={s.input} value={trip.destination} placeholder="예: 튀르키예"
-            onChangeText={v => setTrip({ ...trip, destination: v, itineraryId: null, selected: [] })} />
-          <Text style={s.mute}>가고 싶은 나라나 도시를 적어주세요. 나중에 언제든 바꿀 수 있어요.</Text>
-        </Card>
-      )}
+      {step === STEP.DEST && <DestinationStep trip={trip} setTrip={setTrip} />}
 
       {step === STEP.TRAVELERS && (
         <Card>
@@ -136,17 +226,7 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
         </Card>
       )}
 
-      {step === STEP.DATES && (
-        <Card>
-          <Text style={s.title}>출발</Text>
-          <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />
-          <HalfPick value={p.depHalf} onChange={h => setP({ depHalf: h })} />
-          <Text style={s.title}>귀가</Text>
-          <DateField value={p.retDate} min={p.depDate} onChange={v => setP({ retDate: v })} />
-          <HalfPick value={p.retHalf} onChange={h => setP({ retHalf: h })} />
-          <Text style={nights >= 1 ? s.sub : s.warn}>{nights >= 1 ? `${nights}박 ${nights + 1}일` : '귀가일은 출발일보다 늦어야 해요'}</Text>
-        </Card>
-      )}
+      {step === STEP.DATES && <DatesStep trip={trip} setTrip={setTrip} />}
 
       {step === STEP.FLIGHTS && (
         <Card>
@@ -169,7 +249,11 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
         <Card>
           <Text style={s.title}>어떤 여행을 원하세요? (복수 선택)</Text>
           <Text style={s.mute}>선택하면 “여행 DNA”로 저장되어 추천에 반영돼요.</Text>
-          <View style={s.row}>{STYLES.map(x => <Chip key={x} label={x} on={p.styles.includes(x)} onPress={() => setP({ styles: toggleIn(p.styles, x) })} />)}</View>
+          <View style={s.listWrap}>
+            {STYLES.map(x => (
+              <ListRow key={x} label={x} caption={STYLE_EN[x]} on={p.styles.includes(x)} onPress={() => setP({ styles: toggleIn(p.styles, x) })} />
+            ))}
+          </View>
         </Card>
       )}
 
@@ -202,21 +286,21 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
       {(step === STEP.RECOMMEND || step === STEP.REVIEW) && <Recommend trip={trip} setTrip={setTrip} />}
 
       <View style={s.row}>
-        {step > 0 && <Btn kind="ghost" label="이전" onPress={() => setStep(step - 1)} />}
+        {step > 0 && <Btn kind="ghost" label={step === STEP.DNA ? '수정하기' : '이전'} onPress={() => setStep(step - 1)} />}
         {step < LAST_STEP && (
-          <Btn label={step === STEP.CONSIDER ? '확인하고 추천 받기' : step === STEP.DNA ? '맞아요, 다음' : '다음'}
+          <Btn
+            label={
+              step === STEP.CONSIDER ? '확인하고 추천 받기'
+                : step === STEP.DNA ? '맞아요, 여행 만들어주세요'
+                : step === STEP.STYLE ? `${p.styles.length}개 선택 · 다음`
+                : step === STEP.DEST ? `${trip.destination.split('·').map(x => x.trim()).filter(Boolean).length || 0}곳 입력 · 다음`
+                : '다음'
+            }
             disabled={!canNext} onPress={() => setStep(step + 1)} />
         )}
       </View>
     </>
   );
-}
-
-// 출발일을 귀가일 이후로 옮기면 귀가일을 함께 밀어준다
-function nightsBetweenSafe(dep: string, ret: string) {
-  if (parseDate(ret) > parseDate(dep)) return ret;
-  const d = parseDate(dep); d.setDate(d.getDate() + 7);
-  return fmtDate(d);
 }
 
 // RECOMMEND(항목 고르기)와 REVIEW(최종 확인 · 예약)는 같은 파생 데이터를 쓰므로
@@ -316,8 +400,18 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
     return (
       <>
         <Card style={{ backgroundColor: C.accentSoft }}>
-          <Text style={s.eyebrow}>JOURNEY REVIEW</Text>
-          <Text style={s.title}>최종 확인{matchPct != null ? ` · 적합도 ${matchPct}%` : ''}</Text>
+          <View style={[s.row, { justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }]}>
+            <View>
+              <Text style={s.eyebrow}>JOURNEY REVIEW</Text>
+              <Text style={s.title}>최종 확인</Text>
+            </View>
+            {matchPct != null && (
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[s.h, { color: C.accent }]}>{matchPct}%</Text>
+                <Text style={s.label}>JOURNEY MATCH</Text>
+              </View>
+            )}
+          </View>
           <Text style={s.body}>{trip.destination} · {p.travelers}명({COMPANIONS.find(c => c.k === p.companion)?.l}) · 객실 {p.rooms}실</Text>
           <Text style={s.body}>{p.depDate} {p.depHalf === 'AM' ? '오전' : '오후'} 출발 → {p.retDate} {p.retHalf === 'AM' ? '오전' : '오후'} 귀가 ({totalNights(p)}박)</Text>
           <Text style={s.body}>가는 편 {p.outFrom}→{p.outTo} / 오는 편 {p.retFrom}→{p.retTo}</Text>
@@ -326,12 +420,12 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
           <Text style={s.body}>🩺 배려: {lbl(p.mobility)}{p.notes ? ` · ${p.notes}` : ''}</Text>
         </Card>
 
-        {itin && plan.map(c => (
-          <Card key={c.city}>
-            <Text style={s.title}>{c.city} · {c.nights}박</Text>
-            {c.plan.map(t => <Text key={t} style={s.body}>· {t}</Text>)}
+        {itin && (
+          <Card>
+            <Text style={s.eyebrow}>JOURNEY PROPOSAL</Text>
+            {plan.map((c, idx) => <CityRow key={c.city} idx={idx} city={c.city} nights={c.nights} desc={c.plan.join(' · ')} />)}
           </Card>
-        ))}
+        )}
 
         {trip.bookings.length > 0 && (
           <Card>
@@ -372,11 +466,8 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
               <Text style={s.mute}>{i.summary}</Text>
               {goods.length > 0 && <Text style={s.good}>👍 {goods.join(' · ')} 에 적합</Text>}
               {warns.length > 0 && <Text style={s.warn}>⚠ {warns.join(' · ')} 에는 부담될 수 있어요</Text>}
-              {nightsByCity(i, totalNights(p)).map(c => (
-                <View key={c.city}>
-                  <Text style={s.label}>{c.city} {c.nights}박</Text>
-                  {c.plan.map(t => <Text key={t} style={s.body}>· {t}</Text>)}
-                </View>
+              {nightsByCity(i, totalNights(p)).map((c, idx) => (
+                <CityRow key={c.city} idx={idx} city={c.city} nights={c.nights} desc={c.plan.join(' · ')} />
               ))}
               {on && (
                 <View style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8, gap: 4 }}>

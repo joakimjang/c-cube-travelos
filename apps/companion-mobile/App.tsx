@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
-import { CHECKLIST, EMBASSY, PHRASES, SPOTS, Spot } from './src/data';
+import { CHECKLIST, EMBASSY, PHRASES, SITES, SPOTS, Spot } from './src/data';
 import { COMPANIONS, Trip, emptyTrip, totalNights } from './src/plan';
 import { Btn, C, Card, H, s } from './src/ui';
 import { PlanScreen, STEP } from './src/PlanScreen';
@@ -332,11 +332,55 @@ function Landing({ onStart, onBrowse, onSos }: { onStart: () => void; onBrowse: 
         <Text style={{ color: '#C9C5C1', lineHeight: 21 }}>나를 이해하는 여행 설계 · 예약 · 현지 도슨트까지 한 곳에서.</Text>
         {/* Btn의 flexGrow:1은 가로 버튼열에서 쓰려는 것 — flex:1 세로 컨테이너에 혼자 두면 화면을 다 채워버려서 View로 감싼다 */}
         <View><Btn label="내 여행 만들기" onPress={onStart} /></View>
-        <Pressable onPress={onBrowse} style={{ paddingVertical: 10, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }}>예약 가능한 여행지 둘러보기 · TRAVELSHOP</Text>
+        <Pressable onPress={onBrowse} style={{ borderWidth: 2, borderColor: '#fff', paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>예약 가능한 여행지 둘러보기</Text>
+          <Text style={{ color: '#8A8581', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>TRAVELSHOP</Text>
         </Pressable>
-        <Text style={{ color: '#8A8581', fontSize: 11, textAlign: 'center', marginTop: 10, letterSpacing: 1 }}>10,000+ TOURS · 2,500+ OPERATORS · 160+ COUNTRIES (SAMPLE DEMO)</Text>
+        <View style={[s.row, { justifyContent: 'space-between', marginTop: 10 }]}>
+          {[['10,000+', 'TOURS'], ['2,500+', 'OPERATORS'], ['160+', 'COUNTRIES']].map(([n, l]) => (
+            <View key={l} style={{ alignItems: 'center', flex: 1 }}>
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{n}</Text>
+              <Text style={{ color: '#8A8581', fontSize: 10, letterSpacing: 1 }}>{l}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={{ color: '#8A8581', fontSize: 10, textAlign: 'center', letterSpacing: 1 }}>SAMPLE DEMO</Text>
       </View>
+    </View>
+  );
+}
+
+// 참고 디자인 01a — "둘러보기"는 내부 추천 화면이 아니라 공급사 사이트 미리보기(지금은 외부 브라우저,
+// Phase 2에선 앱 안에서 이어짐)를 먼저 보여준다. 실제 상품은 CATALOG이 아니라 SITES의 진짜 URL로 연결한다.
+function TravelShopPreview({ onContinue, onBack }: { onContinue: () => void; onBack: () => void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.dark }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={s.brandWrap}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>C-CUBE COMPANION</Text></View>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 10, flexGrow: 1, justifyContent: 'flex-start' }}>
+        <Text style={[s.brandSub, { color: '#FF9C86' }]}>SUPPLIER SITE · IN-APP</Text>
+        <Text style={[s.hero, { color: '#fff', fontSize: 26, lineHeight: 32 }]}>TRAVELSHOP 둘러보기</Text>
+        <Text style={{ color: '#C9C5C1', lineHeight: 20 }}>
+          지금은(Phase 1) 아래 공급사 사이트를 외부 브라우저로 열어요. Phase 2에서는 이 탐색이 C-Cube 안에서 그대로 이어집니다.
+        </Text>
+        <View style={{ marginTop: 6, gap: 10 }}>
+          {SITES.map(site => (
+            <Pressable key={site.id} onPress={() => Linking.openURL(site.url)}
+              style={{ borderWidth: 2, borderColor: '#fff', padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{site.name}</Text>
+                <Text style={{ color: '#8A8581', fontSize: 12, marginTop: 2 }}>{site.desc}</Text>
+              </View>
+              <Text style={{ color: '#FF9C86', fontWeight: '900', fontSize: 12, letterSpacing: 1 }}>OPEN</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ marginTop: 14 }}><Btn label="내 취향으로 추천받기 →" onPress={onContinue} /></View>
+        <Pressable onPress={onBack} style={{ paddingVertical: 10, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>← 처음으로 돌아가기</Text>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }
@@ -356,17 +400,23 @@ function Main() {
   const [ready, setReady] = useState(false);
   useEffect(() => { AsyncStorage.getItem(KEY).then(v => { if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); } setReady(true); }); }, []);
   const setTrip = (t: Trip) => { setTripState(t); AsyncStorage.setItem(KEY, JSON.stringify(t)); };
-  const [landing, setLanding] = useState(true);
+  const [landing, setLanding] = useState<'hero' | 'browse' | false>('hero');
   if (!ready) return null;
   // "내 여행 만들기"는 참고 화면 구성처럼 홈이 아니라 바로 여행 인터뷰로 들어간다
-  // "둘러보기"는 인터뷰를 건너뛰고 기본 프로필(emptyTrip)로 바로 추천·예약 화면을 보여준다
+  // "둘러보기"는 먼저 공급사 사이트 미리보기(01a)를 보여주고, 거기서 "내 취향으로 추천받기"를 눌러야
+  // 인터뷰를 건너뛰고 기본 프로필(emptyTrip)로 바로 추천·예약 화면에 들어간다
   const startBrowse = () => { setTrip({ ...trip, step: STEP.RECOMMEND }); setTab('plan'); setLanding(false); };
-  if (landing) return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onBrowse={startBrowse} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+  if (landing === 'hero') {
+    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onBrowse={() => setLanding('browse')} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+  }
+  if (landing === 'browse') {
+    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><TravelShopPreview onContinue={startBrowse} onBack={() => setLanding('hero')} /></View>;
+  }
   return (
     <View style={[s.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <View style={s.top}>
-        <Pressable style={s.brandWrap} onPress={() => setLanding(true)}>
+        <Pressable style={s.brandWrap} onPress={() => setLanding('hero')}>
           <View style={s.brandDot} />
           <View><Text style={s.brand}>MY TRIP DOCENT</Text><Text style={s.brandSub}>C-CUBE COMPANION</Text></View>
         </Pressable>

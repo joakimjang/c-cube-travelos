@@ -33,6 +33,13 @@ export const Stepper = ({ value, onChange, min, max, unit }: { value: number; on
     <Pressable style={s.round} onPress={() => onChange(Math.min(max, value + 1))} accessibilityLabel="늘리기"><Text style={s.roundT}>＋</Text></Pressable>
   </View>
 );
+// 참고 디자인의 "검은 선택 행" 리스트 패턴 — Chip 묶음 대신 세로 목록으로 고를 때 쓴다
+export const ListRow = ({ label, caption, on, onPress }: { label: string; caption?: string; on: boolean; onPress: () => void }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.listRow, on && s.listRowOn]}>
+    <Text style={[s.listRowText, on && s.listRowTextOn]}>{label}</Text>
+    {caption ? <Text style={[s.listRowBadge, on && s.listRowBadgeOn]}>{caption}</Text> : null}
+  </Pressable>
+);
 export const Bar = ({ label, v }: { label: string; v: number }) => (
   <View style={s.barRow}>
     <Text style={[s.barL, v < 40 && { color: C.faint }]}>{label}</Text>
@@ -81,4 +88,14 @@ export const s = StyleSheet.create({
   barTrack: { flex: 1, height: 12, backgroundColor: '#E9E5E3' },
   barFill: { height: 12 },
   barV: { width: 30, textAlign: 'right', fontWeight: '900', color: C.ink },
+  listWrap: { borderTopWidth: 1, borderColor: C.ink, marginTop: 4, marginBottom: 4 },
+  listRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: C.ink, borderTopWidth: 0, paddingVertical: 14, paddingHorizontal: 14, backgroundColor: '#fff' },
+  listRowOn: { backgroundColor: C.dark },
+  listRowText: { fontSize: 15, fontWeight: '800', color: C.ink },
+  listRowTextOn: { color: '#fff' },
+  listRowBadge: { fontSize: 10, fontWeight: '800', color: C.faint, letterSpacing: 1 },
+  listRowBadgeOn: { color: '#FF9C86' },
+  cityRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  cityNo: { fontSize: 11, fontWeight: '800', color: C.faint, letterSpacing: 1 },
+  cityBadge: { fontSize: 12, fontWeight: '900', color: C.accent },
 });
