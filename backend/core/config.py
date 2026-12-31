@@ -56,12 +56,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_production_security(self) -> Settings:
-        if self.env.strip().lower() in {"prod", "production"}:
+        # Fail closed: only a recognized local/dev/test env may run with debug on or the
+        # default secret. A typo'd or unset CCUBE_ENV on a real deployment used to read as
+        # "local" and silently skip this check — now it's treated as production-like instead.
+        if self.env.strip().lower() not in {"local", "dev", "development", "test"}:
             if self.debug:
-                raise ValueError("CCUBE_DEBUG must be false in production")
+                raise ValueError("CCUBE_DEBUG must be false outside local/dev/test environments")
             if len(self.jwt_secret) < 32 or self.jwt_secret.startswith("dev-only-insecure"):
                 raise ValueError(
-                    "CCUBE_JWT_SECRET must be a unique secret of at least 32 characters in production"
+                    "CCUBE_JWT_SECRET must be a unique secret of at least 32 characters "
+                    "outside local/dev/test environments"
                 )
         return self
 
