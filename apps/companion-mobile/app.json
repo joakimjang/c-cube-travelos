@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "My Trip Docent",
+    "slug": "my-trip-docent",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mytripdocent.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "현지 이동 경로 안내와 도슨트 해설, SOS 위치 공유를 위해 위치 정보를 사용합니다."
+      }
+    },
+    "android": {
+      "package": "com.mytripdocent.app",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "현지 이동 경로 안내와 도슨트 해설, SOS 위치 공유를 위해 위치 정보를 사용합니다."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "experiments": {
+      "baseUrl": "/c-cube-travelos"
+    }
+  }
+}
