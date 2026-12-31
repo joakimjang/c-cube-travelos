@@ -150,7 +150,15 @@ function Translate() {
     setBusy(true);
     try {
       const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ko|${lang}`);
-      const j = await r.json(); setOut(j?.responseData?.translatedText ?? '번역 실패');
+      const j = await r.json();
+      const t = j?.responseData?.translatedText;
+      // mymemory's free tier returns HTTP 200-shaped JSON even when the daily quota is used up,
+      // with the warning text standing in for translatedText — treat that as a failure, not a translation.
+      if (j?.responseStatus !== 200 || !t || /MYMEMORY WARNING/i.test(t)) {
+        setOut('번역 서비스 일일 한도 초과 또는 오류입니다. 아래 오프라인 표현집을 이용하세요.');
+      } else {
+        setOut(t);
+      }
     } catch { setOut('네트워크 오류: 아래 오프라인 표현집을 이용하세요.'); }
     setBusy(false);
   };
@@ -221,7 +229,58 @@ function Sos({ trip }: { trip: Trip }) {
 const TABS = [
   { k: 'plan', l: '일정', e: 'JOURNEY' }, { k: 'prep', l: '준비', e: 'PREP' },
   { k: 'local', l: '현지', e: 'TODAY' }, { k: 'tr', l: '통역', e: 'TALK' }, { k: 'sos', l: 'SOS', e: 'HELP' },
+  { k: 'fb', l: '의견', e: 'FEEDBACK' },
 ] as const;
+
+// ---------- 테스터 의견 보내기 ----------
+const FB_AXES = [
+  ['journey', '여행 일정 추천이 마음에 들었나요?'],
+  ['booking', '예약·결제 흐름이 사용하기 편했나요?'],
+  ['local', '현지 위치·도슨트 안내가 유용했나요?'],
+  ['translate', '번역·통역 기능이 도움이 됐나요?'],
+  ['sos', 'SOS 기능이 안심이 됐나요?'],
+] as const;
+const FEEDBACK_EMAIL = 'joachimjang@gmail.com';
+
+function Feedback() {
+  const [scores, setScores] = useState<Record<string, number>>({});
+  const [name, setName] = useState('');
+  const [comment, setComment] = useState('');
+  const send = () => {
+    const lines = FB_AXES.map(([k, q]) => `${q} ${scores[k] ?? '-'}/5`).join('\n');
+    const body = `테스터: ${name || '익명'}\n\n${lines}\n\n자유 의견 · 안 되는 기능:\n${comment}`;
+    Linking.openURL(`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('My Trip Docent 테스트 의견')}&body=${encodeURIComponent(body)}`);
+  };
+  return (
+    <>
+      <H>의견 보내기</H>
+      <Card>
+        <Text style={s.mute}>앱을 써 보신 소감을 남겨 주세요. &apos;이메일로 보내기&apos;를 누르면 메일 작성 화면이 열립니다.</Text>
+        <Text style={s.label}>이름 (선택)</Text>
+        <TextInput style={s.input} placeholder="예: 테스터1" value={name} onChangeText={setName} />
+      </Card>
+      {FB_AXES.map(([k, q]) => (
+        <Card key={k}>
+          <Text style={s.title}>{q}</Text>
+          <View style={s.row}>
+            {[1, 2, 3, 4, 5].map(n => (
+              <Pressable key={n} onPress={() => setScores({ ...scores, [k]: n })}
+                style={[s.chip, scores[k] === n && { backgroundColor: C.dark, borderColor: C.dark }]}>
+                <Text style={{ color: scores[k] === n ? '#fff' : C.ink, fontWeight: '700' }}>{n}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+      ))}
+      <Card>
+        <Text style={s.title}>자유 의견 · 아쉬운 점 · 안 되는 기능</Text>
+        <TextInput style={[s.input, { minHeight: 100, textAlignVertical: 'top' }]} multiline
+          placeholder="자유롭게 적어 주세요" value={comment} onChangeText={setComment} />
+      </Card>
+      <Btn label="📧 의견 이메일로 보내기" onPress={send} />
+    </>
+  );
+}
 
 function Landing({ onStart, onSos }: { onStart: () => void; onSos: () => void }) {
   return (
@@ -275,6 +334,7 @@ function Main() {
         {tab === 'local' && <Local />}
         {tab === 'tr' && <Translate />}
         {tab === 'sos' && <Sos trip={trip} />}
+        {tab === 'fb' && <Feedback />}
       </ScrollView>
       <View style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {TABS.map(t => (

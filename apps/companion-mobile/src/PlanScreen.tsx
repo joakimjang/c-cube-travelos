@@ -51,6 +51,10 @@ function Dna({ p }: { p: Profile }) {
 
 function DateField({ value, onChange, min }: { value: string; onChange: (v: string) => void; min?: string }) {
   const pick = (_: unknown, d?: Date) => { if (d) onChange(fmtDate(d)); };
+  if (Platform.OS === 'web') {
+    // @react-native-community/datetimepicker has no web implementation; fall back to a plain editable field.
+    return <TextInput style={s.input} value={value} placeholder="YYYY-MM-DD" onChangeText={onChange} />;
+  }
   if (Platform.OS === 'ios') {
     return <DateTimePicker value={parseDate(value)} mode="date" display="compact" minimumDate={min ? parseDate(min) : undefined} onChange={pick} />;
   }
