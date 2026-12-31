@@ -37,4 +37,10 @@ class ProductRecord(UUIDPrimaryKey, Timestamps, Base):
     base_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     selling_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
 
+    # commercial & legal classification layer — see integrations.base.models
+    legal_classification: Mapped[str] = mapped_column(String(32), default="UNDETERMINED")
+    booking_mode: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    merchant_of_record: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    contract_model: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
     payload: Mapped[dict] = mapped_column(JSONColumn, default=dict, doc="full canonical Product json")

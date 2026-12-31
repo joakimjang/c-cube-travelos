@@ -68,6 +68,41 @@ class PricingBasis(str, Enum):
     PER_GROUP = "PER_GROUP"
 
 
+class LegalClassification(str, Enum):
+    """Which regulatory regime this product/service falls under in Korea.
+
+    shortcut: values reflect our working legal analysis only, not counsel's
+    sign-off; a product stays UNDETERMINED until a licensed Korean lawyer or
+    administrative agent confirms it (관광진흥법 여행업 등록 여부 등).
+    """
+
+    TRAVEL_AGENCY_SERVICE = "TRAVEL_AGENCY_SERVICE"
+    PROFESSIONAL_SERVICE = "PROFESSIONAL_SERVICE"
+    SUPPLIER_SERVICE = "SUPPLIER_SERVICE"
+    UNDETERMINED = "UNDETERMINED"
+
+
+class BookingMode(str, Enum):
+    DIRECT = "DIRECT"
+    SUPPLIER_BOOKING = "SUPPLIER_BOOKING"
+    API_BOOKING = "API_BOOKING"
+    MANUAL = "MANUAL"
+
+
+class MerchantOfRecord(str, Enum):
+    C_CUBE = "C_CUBE"
+    SUPPLIER = "SUPPLIER"
+    PARTNER = "PARTNER"
+    CLIENT = "CLIENT"
+
+
+class ContractModel(str, Enum):
+    TRAVEL_CONTRACT = "TRAVEL_CONTRACT"
+    SERVICE_CONTRACT = "SERVICE_CONTRACT"
+    AGENCY_CONTRACT = "AGENCY_CONTRACT"
+    SUBCONTRACT = "SUBCONTRACT"
+
+
 # --------------------------------------------------------------------------- #
 # Money
 # --------------------------------------------------------------------------- #
@@ -206,6 +241,12 @@ class Product(BaseModel):
     departures: list[Departure] = Field(default_factory=list)
     booking_requirements: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    # --- commercial & legal classification layer -------------------------- #
+    legal_classification: LegalClassification = LegalClassification.UNDETERMINED
+    booking_mode: BookingMode | None = None
+    merchant_of_record: MerchantOfRecord | None = None
+    contract_model: ContractModel | None = None
 
 
 # --------------------------------------------------------------------------- #
