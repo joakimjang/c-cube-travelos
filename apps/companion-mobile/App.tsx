@@ -330,7 +330,8 @@ function Landing({ onStart, onBrowse, onSos }: { onStart: () => void; onBrowse: 
         <Text style={[s.brandSub, { color: '#FF9C86' }]}>YOUR PERSONAL JOURNEY</Text>
         <Text style={[s.hero, { color: '#fff', fontSize: 38, lineHeight: 46 }]}>어떤 여행을{'\n'}꿈꾸고 계세요?</Text>
         <Text style={{ color: '#C9C5C1', lineHeight: 21 }}>나를 이해하는 여행 설계 · 예약 · 현지 도슨트까지 한 곳에서.</Text>
-        <Btn label="내 여행 만들기" onPress={onStart} />
+        {/* Btn의 flexGrow:1은 가로 버튼열에서 쓰려는 것 — flex:1 세로 컨테이너에 혼자 두면 화면을 다 채워버려서 View로 감싼다 */}
+        <View><Btn label="내 여행 만들기" onPress={onStart} /></View>
         <Pressable onPress={onBrowse} style={{ paddingVertical: 10, alignItems: 'center' }}>
           <Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }}>예약 가능한 여행지 둘러보기 · TRAVELSHOP</Text>
         </Pressable>
