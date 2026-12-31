@@ -277,16 +277,16 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
       {step === STEP.FLIGHTS && (
         <Card>
           <Text style={s.title}>가는 편</Text>
-          <View style={s.row}>
-            <TextInput style={[s.input, { flex: 1 }]} placeholder="출발지" value={p.outFrom} onChangeText={v => setP({ outFrom: v })} />
+          <View style={[s.row, { flexWrap: 'nowrap' }]}>
+            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="출발지" value={p.outFrom} onChangeText={v => setP({ outFrom: v })} />
             <Text>→</Text>
-            <TextInput style={[s.input, { flex: 1 }]} placeholder="행선지" value={p.outTo} onChangeText={v => setP({ outTo: v })} />
+            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="행선지" value={p.outTo} onChangeText={v => setP({ outTo: v })} />
           </View>
           <Text style={s.title}>오는 편</Text>
-          <View style={s.row}>
-            <TextInput style={[s.input, { flex: 1 }]} placeholder="출발지" value={p.retFrom} onChangeText={v => setP({ retFrom: v })} />
+          <View style={[s.row, { flexWrap: 'nowrap' }]}>
+            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="출발지" value={p.retFrom} onChangeText={v => setP({ retFrom: v })} />
             <Text>→</Text>
-            <TextInput style={[s.input, { flex: 1 }]} placeholder="도착지" value={p.retTo} onChangeText={v => setP({ retTo: v })} />
+            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="도착지" value={p.retTo} onChangeText={v => setP({ retTo: v })} />
           </View>
         </Card>
       )}
