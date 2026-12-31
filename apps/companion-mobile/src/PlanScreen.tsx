@@ -245,9 +245,9 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
     setTrip({ ...trip, profile: { ...p, ...patch }, itineraryId: null, selected: [] });
   const nights = totalNights(p);
 
+  // 목적지는 "비워두어도 괜찮아요" 안내대로 비워도 다음으로 넘어갈 수 있어야 한다
   const canNext =
-    step === STEP.DEST ? trip.destination.trim().length > 0
-      : step === STEP.DATES ? nights >= 1
+    step === STEP.DATES ? nights >= 1
       : step === STEP.FLIGHTS ? [p.outFrom, p.outTo, p.retFrom, p.retTo].every(x => x.trim())
       : step === STEP.STYLE ? p.styles.length > 0
       : step === STEP.RECOMMEND ? trip.itineraryId != null
@@ -338,8 +338,8 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
             label={
               step === STEP.CONSIDER ? '확인하고 추천 받기'
                 : step === STEP.DNA ? '맞아요, 여행 만들어주세요'
-                : step === STEP.STYLE ? `${p.styles.length}개 선택 · 다음`
-                : step === STEP.DEST ? `${trip.destination.split('·').map(x => x.trim()).filter(Boolean).length || 0}곳 입력 · 다음`
+                : step === STEP.STYLE && p.styles.length > 0 ? `${p.styles.length}개 선택 · 다음`
+                : step === STEP.DEST && trip.destination.trim() ? `${trip.destination.split('·').map(x => x.trim()).filter(Boolean).length}곳 입력 · 다음`
                 : '다음'
             }
             disabled={!canNext} onPress={() => setStep(step + 1)} />
