@@ -1,0 +1,290 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
+import * as Speech from 'expo-speech';
+import { CHECKLIST, EMBASSY, PHRASES, SPOTS, Spot } from './src/data';
+import { Trip, emptyTrip } from './src/plan';
+import { Btn, C, Card, H, s } from './src/ui';
+import { PlanScreen } from './src/PlanScreen';
+
+const KEY = 'mytripdocent.trip.v1';
+
+const dist = (a: { latitude: number; longitude: number }, b: { lat: number; lng: number }) => {
+  const R = 6371000, r = (d: number) => (d * Math.PI) / 180;
+  const dLat = r(b.lat - a.latitude), dLng = r(b.lng - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.latitude)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`);
+const openRoute = (s: Spot) =>
+  Linking.openURL(
+    Platform.OS === 'ios'
+      ? `http://maps.apple.com/?daddr=${s.lat},${s.lng}&dirflg=w`
+      : `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking`,
+  );
+const speak = (t: string, lang = 'ko-KR') => { Speech.stop(); Speech.speak(t, { language: lang, rate: 0.95 }); };
+
+// ---------- 4. 준비물 · 리마인드 ----------
+function Prep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
+  const d = Math.ceil((new Date(`${trip.profile.depDate}T00:00:00`).getTime() - Date.now()) / 86400000);
+  const msg = isNaN(d) ? '일정 탭에서 출발일을 입력하면 D-day 리마인드가 표시돼요.'
+    : d > 0 ? `출발까지 D-${d}` : d === 0 ? '오늘 출발! 여권과 보험 증권을 확인하세요.' : '여행 중입니다. 즐거운 여행 되세요!';
+  const reminders = [];
+  if (!isNaN(d)) {
+    if (d <= 30) reminders.push('여권 유효기간·비자 확인');
+    if (d <= 7) reminders.push('환전·로밍·eSIM 준비, 짐 싸기 시작');
+    if (d <= 1) reminders.push('온라인 체크인, 공항 이동 시간 확인');
+  }
+  const [nm, setNm] = useState(''); const [ph, setPh] = useState('');
+  return (
+    <>
+      <H>4. 일정 저장 · 준비물 리마인드</H>
+      <Card style={{ backgroundColor: C.accentSoft }}><Text style={s.title}>{msg}</Text>
+        {reminders.map(r => <Text key={r} style={s.mute}>🔔 {r}</Text>)}</Card>
+      {CHECKLIST.map((t, i) => (
+        <Pressable key={t} onPress={() => setTrip({ ...trip, checked: trip.checked.includes(i) ? trip.checked.filter(x => x !== i) : [...trip.checked, i] })}>
+          <Card><Text style={[s.title, trip.checked.includes(i) && { textDecorationLine: 'line-through', color: C.faint }]}>
+            {trip.checked.includes(i) ? '☑' : '☐'} {t}</Text></Card>
+        </Pressable>
+      ))}
+      <H>긴급 연락망</H>
+      {trip.contacts.map((c, i) => (
+        <Card key={i}><Text style={s.title}>{c.name}</Text><Text style={s.mute}>{c.phone}</Text>
+          <Pressable onPress={() => setTrip({ ...trip, contacts: trip.contacts.filter((_, j) => j !== i) })}><Text style={{ color: C.warm }}>삭제</Text></Pressable></Card>
+      ))}
+      <Card>
+        <TextInput style={s.input} placeholder="이름 (가족, 여행사, 보험사…)" value={nm} onChangeText={setNm} />
+        <TextInput style={s.input} placeholder="전화번호" keyboardType="phone-pad" value={ph} onChangeText={setPh} />
+        <Btn label="연락처 추가" kind="ghost" disabled={!nm.trim() || !ph.trim()} onPress={() => { setTrip({ ...trip, contacts: [...trip.contacts, { name: nm.trim(), phone: ph.trim() }] }); setNm(''); setPh(''); }} />
+      </Card>
+    </>
+  );
+}
+
+// ---------- 5-6. 현지: 위치 · 이동 안내 · 도슨트 ----------
+function Local() {
+  const [pos, setPos] = useState<Location.LocationObjectCoords | null>(null);
+  const [tracking, setTracking] = useState(false);
+  const [trail, setTrail] = useState(0);
+  const [docent, setDocent] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
+  const sub = useRef<Location.LocationSubscription | null>(null);
+  const last = useRef<Location.LocationObjectCoords | null>(null);
+  const announced = useRef<Set<string>>(new Set());
+  const docentRef = useRef(docent); docentRef.current = docent;
+
+  const stop = () => { sub.current?.remove(); sub.current = null; setTracking(false); };
+  useEffect(() => stop, []);
+
+  const start = async () => {
+    const r = await Location.requestForegroundPermissionsAsync();
+    if (r.status !== 'granted') { Alert.alert('위치 권한 필요', '설정에서 위치 권한을 허용해 주세요.'); return; }
+    announced.current.clear(); setTrail(0); last.current = null;
+    sub.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 10 }, loc => {
+      const c = loc.coords; setPos(c);
+      if (last.current) setTrail(t => t + dist(c, { lat: last.current!.latitude, lng: last.current!.longitude }));
+      last.current = c;
+      for (const sp of SPOTS) {
+        if (dist(c, sp) < 150 && !announced.current.has(sp.id)) {
+          announced.current.add(sp.id);
+          setOpen(sp.id);
+          if (docentRef.current) speak(`${sp.name}에 가까워졌어요. ${sp.teaser} ${sp.history}`);
+        }
+      }
+    });
+    setTracking(true);
+  };
+
+  const sorted = useMemo(() => (pos ? [...SPOTS].sort((a, b) => dist(pos, a) - dist(pos, b)) : SPOTS), [pos]);
+  return (
+    <>
+      <H>5. 내 위치 · 이동 안내</H>
+      <Card>
+        <Text style={s.mute}>{pos ? `현재 위치 ${pos.latitude.toFixed(5)}, ${pos.longitude.toFixed(5)}` : '위치 추적을 시작하세요.'}</Text>
+        <Text style={s.title}>이동 거리 {fmtDist(trail)}</Text>
+        <Btn label={tracking ? '추적 중지' : '내 위치 추적 시작'} kind={tracking ? 'ghost' : 'primary'} onPress={tracking ? stop : start} />
+        <Pressable style={s.row} onPress={() => setDocent(!docent)}>
+          <Text style={s.title}>{docent ? '🎧 도슨트 모드 ON' : '🔇 도슨트 모드 OFF'}</Text>
+        </Pressable>
+        <Text style={s.mute}>도슨트 모드가 켜져 있으면 150m 이내로 스팟에 다가갈 때 자동으로 음성 안내해요.</Text>
+      </Card>
+      <H>6. 주변 스팟 · 도슨트</H>
+      {sorted.map(sp => (
+        <Card key={sp.id} style={open === sp.id && s.sel}>
+          <Pressable onPress={() => setOpen(open === sp.id ? null : sp.id)}>
+            <Text style={s.title}>{sp.icon} {sp.name} <Text style={s.mute}>· {sp.kind}{pos ? ` · ${fmtDist(dist(pos, sp))}` : ''}</Text></Text>
+            <Text style={s.mute}>{sp.teaser}</Text>
+          </Pressable>
+          {open === sp.id && (
+            <View style={{ marginTop: 8, gap: 6 }}>
+              <Text style={s.body}>📜 역사: {sp.history}</Text>
+              <Text style={s.body}>⭐ 꼭 해볼 것: {sp.mustDo}</Text>
+              {sp.bestDish && <Text style={s.body}>🍴 추천 음식: {sp.bestDish}</Text>}
+              <Text style={s.body}>✨ 100% 즐기기: {sp.fullyEnjoy}</Text>
+              <Text style={s.body}>📷 포토 스팟/구도: {sp.photoSpot}</Text>
+              <View style={s.row}>
+                <Btn label="🔊 해설 듣기" kind="ghost" onPress={() => speak(`${sp.name}. ${sp.history} 꼭 해볼 것. ${sp.mustDo} ${sp.bestDish ?? ''} ${sp.fullyEnjoy} 사진 팁. ${sp.photoSpot}`)} />
+                <Btn label="🧭 길찾기" onPress={() => openRoute(sp)} />
+              </View>
+            </View>
+          )}
+        </Card>
+      ))}
+    </>
+  );
+}
+
+// ---------- 7. 번역 ----------
+function Translate() {
+  const [text, setText] = useState('');
+  const [out, setOut] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState<'tr' | 'en' | 'ja'>('tr');
+  const locale = { tr: 'tr-TR', en: 'en-US', ja: 'ja-JP' }[lang];
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ko|${lang}`);
+      const j = await r.json(); setOut(j?.responseData?.translatedText ?? '번역 실패');
+    } catch { setOut('네트워크 오류: 아래 오프라인 표현집을 이용하세요.'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <H>7. 번역 · 통역</H>
+      <Card>
+        <View style={s.row}>{(['tr', 'en', 'ja'] as const).map(l => (
+          <Pressable key={l} onPress={() => setLang(l)} style={[s.chip, lang === l && { backgroundColor: C.accent }]}>
+            <Text style={{ color: lang === l ? '#fff' : C.ink }}>{{ tr: '터키어', en: '영어', ja: '일본어' }[l]}</Text></Pressable>))}</View>
+        <TextInput style={[s.input, { minHeight: 70 }]} multiline placeholder="한국어로 입력 (키보드 음성입력 🎤 사용 가능)" value={text} onChangeText={setText} />
+        <Btn label={busy ? '번역 중…' : '번역'} disabled={!text.trim() || busy} onPress={go} />
+        {!!out && (<><Text style={[s.title, { fontSize: 22 }]}>{out}</Text>
+          <Btn label="🔊 현지인에게 들려주기" kind="ghost" onPress={() => speak(out, locale)} /></>)}
+      </Card>
+      <H>오프라인 필수 표현 (터키어)</H>
+      {PHRASES.map(p => (
+        <Pressable key={p.ko} onPress={() => speak(p.local, 'tr-TR')}>
+          <Card><Text style={s.mute}>{p.ko}</Text><Text style={s.title}>{p.local}  🔊</Text></Card>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+// ---------- 8. SOS ----------
+function Sos({ trip }: { trip: Trip }) {
+  const [pos, setPos] = useState<string>('');
+  const call = (n: string) => Linking.openURL(`tel:${n.replace(/[^+\d]/g, '')}`);
+  const locate = async () => {
+    const r = await Location.requestForegroundPermissionsAsync();
+    if (r.status !== 'granted') return;
+    const p = await Location.getCurrentPositionAsync({});
+    setPos(`https://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`);
+  };
+  useEffect(() => { locate(); }, []);
+  const helpKo = '도와주세요. 저는 한국에서 온 여행자입니다. 지금 위험한 상황입니다.';
+  const helpTr = 'Yardım edin lütfen. Kore\'den gelen bir turistim. Acil durumdayım.';
+  return (
+    <>
+      <H>8. SOS</H>
+      <Card style={{ backgroundColor: C.warmSoft }}>
+        <Text style={s.title}>{EMBASSY.name}</Text><Text style={s.mute}>{EMBASSY.note}</Text>
+        <Btn kind="warm" label={`📞 ${EMBASSY.consularLabel}`} onPress={() => call(EMBASSY.consularCall)} />
+        <Btn kind="ghost" label="🚓 경찰 155 (튀르키예)" onPress={() => call('155')} />
+        <Btn kind="ghost" label="🚑 구급·응급의료 112" onPress={() => call('112')} />
+        <Text style={s.mute}>※ 여행사·보험사 등 24시간 지원 번호는 아래 긴급연락망에 등록하세요.</Text>
+      </Card>
+      <Card>
+        <Text style={s.title}>현지인에게 도움 요청</Text>
+        <Text style={s.mute}>{helpKo}</Text>
+        <Text style={[s.title, { fontSize: 20 }]}>{helpTr}</Text>
+        <Btn label="🔊 현지어로 크게 말하기" onPress={() => speak(helpTr, 'tr-TR')} />
+      </Card>
+      <H>내 긴급연락망 · 여행사 · 보험사</H>
+      {trip.contacts.length === 0 && <Text style={s.mute}>준비 탭에서 연락처를 등록하세요.</Text>}
+      {trip.contacts.map((c, i) => (
+        <Card key={i}><Text style={s.title}>{c.name} · {c.phone}</Text>
+          <View style={s.row}>
+            <Btn label="전화" onPress={() => call(c.phone)} />
+            <Btn label="위치 문자" kind="ghost" onPress={() => Linking.openURL(`sms:${c.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(`긴급 상황입니다. 내 위치: ${pos || '확인 중'}`)}`)} />
+          </View></Card>
+      ))}
+    </>
+  );
+}
+
+const TABS = [
+  { k: 'plan', l: '일정', e: 'JOURNEY' }, { k: 'prep', l: '준비', e: 'PREP' },
+  { k: 'local', l: '현지', e: 'TODAY' }, { k: 'tr', l: '통역', e: 'TALK' }, { k: 'sos', l: 'SOS', e: 'HELP' },
+] as const;
+
+function Landing({ onStart, onSos }: { onStart: () => void; onSos: () => void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.dark }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={[s.brandWrap]}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>C-CUBE COMPANION</Text></View>
+        <Pressable style={s.sosBtn} onPress={onSos}><Text style={s.sosT}>SOS</Text></Pressable>
+      </View>
+      <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, gap: 8 }}>
+        <Text style={[s.brandSub, { color: '#FF9C86' }]}>YOUR PERSONAL JOURNEY</Text>
+        <Text style={[s.hero, { color: '#fff', fontSize: 38, lineHeight: 46 }]}>어떤 여행을{'\n'}꿈꾸고 계세요?</Text>
+        <Text style={{ color: '#C9C5C1', lineHeight: 21 }}>나를 이해하는 여행 설계 · 예약 · 현지 도슨트까지 한 곳에서.</Text>
+        <Btn label="내 여행 만들기" onPress={onStart} />
+        <Text style={{ color: '#8A8581', fontSize: 11, textAlign: 'center', marginTop: 10, letterSpacing: 1 }}>10,000+ TOURS · 2,500+ OPERATORS · 160+ COUNTRIES (SAMPLE DEMO)</Text>
+      </View>
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <Main />
+    </SafeAreaProvider>
+  );
+}
+
+function Main() {
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<(typeof TABS)[number]['k']>('plan');
+  const [trip, setTripState] = useState<Trip>(emptyTrip());
+  const [ready, setReady] = useState(false);
+  useEffect(() => { AsyncStorage.getItem(KEY).then(v => { if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); } setReady(true); }); }, []);
+  const setTrip = (t: Trip) => { setTripState(t); AsyncStorage.setItem(KEY, JSON.stringify(t)); };
+  const [landing, setLanding] = useState(true);
+  if (!ready) return null;
+  if (landing) return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => setLanding(false)} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+  return (
+    <View style={[s.safe, { paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
+      <View style={s.top}>
+        <Pressable style={s.brandWrap} onPress={() => setLanding(true)}>
+          <View style={s.brandDot} />
+          <View><Text style={s.brand}>MY TRIP DOCENT</Text><Text style={s.brandSub}>C-CUBE COMPANION</Text></View>
+        </Pressable>
+        <Pressable style={s.sosBtn} onPress={() => setTab('sos')} accessibilityRole="button" accessibilityLabel="SOS"><Text style={s.sosT}>SOS</Text></Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        {tab === 'plan' && <PlanScreen trip={trip} setTrip={setTrip} />}
+        {tab === 'prep' && <Prep trip={trip} setTrip={setTrip} />}
+        {tab === 'local' && <Local />}
+        {tab === 'tr' && <Translate />}
+        {tab === 'sos' && <Sos trip={trip} />}
+      </ScrollView>
+      <View style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        {TABS.map(t => (
+          <Pressable key={t.k} style={s.tab} onPress={() => setTab(t.k)}>
+            <Text style={[s.tabT, tab === t.k && { color: C.accent }]}>{t.e}</Text>
+            <Text style={[s.tabL, tab === t.k && { color: C.ink, fontWeight: '800' }]}>{t.l}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
