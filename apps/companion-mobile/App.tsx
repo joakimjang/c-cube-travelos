@@ -10,7 +10,7 @@ import * as Speech from 'expo-speech';
 import { CHECKLIST, EMBASSY, PHRASES, SPOTS, Spot } from './src/data';
 import { COMPANIONS, Trip, emptyTrip, totalNights } from './src/plan';
 import { Btn, C, Card, H, s } from './src/ui';
-import { PlanScreen } from './src/PlanScreen';
+import { PlanScreen, STEP } from './src/PlanScreen';
 
 const KEY = 'mytripdocent.trip.v1';
 
@@ -319,7 +319,7 @@ function Feedback() {
   );
 }
 
-function Landing({ onStart, onSos }: { onStart: () => void; onSos: () => void }) {
+function Landing({ onStart, onBrowse, onSos }: { onStart: () => void; onBrowse: () => void; onSos: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.dark }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -331,6 +331,9 @@ function Landing({ onStart, onSos }: { onStart: () => void; onSos: () => void })
         <Text style={[s.hero, { color: '#fff', fontSize: 38, lineHeight: 46 }]}>어떤 여행을{'\n'}꿈꾸고 계세요?</Text>
         <Text style={{ color: '#C9C5C1', lineHeight: 21 }}>나를 이해하는 여행 설계 · 예약 · 현지 도슨트까지 한 곳에서.</Text>
         <Btn label="내 여행 만들기" onPress={onStart} />
+        <Pressable onPress={onBrowse} style={{ paddingVertical: 10, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }}>예약 가능한 여행지 둘러보기 · TRAVELSHOP</Text>
+        </Pressable>
         <Text style={{ color: '#8A8581', fontSize: 11, textAlign: 'center', marginTop: 10, letterSpacing: 1 }}>10,000+ TOURS · 2,500+ OPERATORS · 160+ COUNTRIES (SAMPLE DEMO)</Text>
       </View>
     </View>
@@ -355,7 +358,9 @@ function Main() {
   const [landing, setLanding] = useState(true);
   if (!ready) return null;
   // "내 여행 만들기"는 참고 화면 구성처럼 홈이 아니라 바로 여행 인터뷰로 들어간다
-  if (landing) return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+  // "둘러보기"는 인터뷰를 건너뛰고 기본 프로필(emptyTrip)로 바로 추천·예약 화면을 보여준다
+  const startBrowse = () => { setTrip({ ...trip, step: STEP.RECOMMEND }); setTab('plan'); setLanding(false); };
+  if (landing) return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onBrowse={startBrowse} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
   return (
     <View style={[s.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />

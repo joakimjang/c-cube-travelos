@@ -10,7 +10,7 @@ import {
 import { Bar, Btn, C, Card, Chip, Eyebrow, H, Stepper, s } from './ui';
 
 // 한 화면에 한 가지 결정만 — 단계를 잘게 나눠 각 화면이 하나의 질문에 집중하게 한다
-const STEP = {
+export const STEP = {
   DEST: 0, TRAVELERS: 1, DATES: 2, FLIGHTS: 3, STYLE: 4, DNA: 5, CONSIDER: 6, RECOMMEND: 7, REVIEW: 8,
 } as const;
 const STEP_LABELS = ['목적지', '인원·동반자', '날짜', '항공편', '여행 스타일', 'TRAVELLER DNA', '특별 고려', '추천', '최종 확인'];
