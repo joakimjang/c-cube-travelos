@@ -103,15 +103,20 @@ const CityRow = ({ idx, city, nights, desc }: { idx: number; city: string; night
 type DayEntry = { day: number; title: string; date: string; count: number; bookings: number };
 function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: string[] }[], chosen: Rec[]): DayEntry[] {
   const rows: DayEntry[] = [];
+  const flights = chosen.filter(r => r.kind === 'flight').length;
   let day = 0;
   plan.forEach(c => {
-    const bookings = chosen.filter(r => r.city === c.city).length;
+    // 호텔은 그 도시에 머무는 모든 밤에 걸려 있고, 교통편은 도착일에만, 투어·입장권은 각 날짜에 하나씩만 잡힌다
+    const hotels = chosen.filter(r => r.kind === 'hotel' && r.city === c.city).length;
+    const arrival = chosen.filter(r => r.kind === 'transit' && r.city === c.city).length;
+    const activities = chosen.filter(r => (r.kind === 'tour' || r.kind === 'ticket') && r.city === c.city);
     for (let i = 0; i < c.nights; i++) {
       day++;
+      const todays = activities.filter((_, ai) => ai % c.nights === i).length;
       rows.push({
         day, date: addDaysStr(p.depDate, day - 1),
         title: i === 0 ? `${c.city} 도착` : (c.plan[i % c.plan.length] ?? c.city),
-        count: 1, bookings,
+        count: 1, bookings: hotels + todays + (i === 0 ? arrival : 0) + (day === 1 ? flights : 0),
       });
     }
   });
@@ -119,7 +124,7 @@ function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: st
   rows.push({
     day, date: addDaysStr(p.depDate, day - 1),
     title: `${p.retFrom} → ${p.retTo}`,
-    count: 1, bookings: chosen.filter(r => r.kind === 'flight').length,
+    count: 1, bookings: flights,
   });
   return rows;
 }
