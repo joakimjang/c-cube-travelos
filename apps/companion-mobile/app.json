@@ -43,6 +43,18 @@
     },
     "experiments": {
       "baseUrl": "/c-cube-travelos"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4300bc3d-a1d4-4f26-b700-d3c01a943b77"
+      }
+    },
+    "owner": "mytripdocents-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4300bc3d-a1d4-4f26-b700-d3c01a943b77"
     }
   }
 }
