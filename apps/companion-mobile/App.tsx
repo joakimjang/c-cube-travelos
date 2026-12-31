@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
 import { CHECKLIST, EMBASSY, PHRASES, SPOTS, Spot } from './src/data';
-import { Trip, emptyTrip } from './src/plan';
+import { COMPANIONS, Trip, emptyTrip, totalNights } from './src/plan';
 import { Btn, C, Card, H, s } from './src/ui';
 import { PlanScreen } from './src/PlanScreen';
 
@@ -214,7 +214,7 @@ function Sos({ trip }: { trip: Trip }) {
         <Btn label="🔊 현지어로 크게 말하기" onPress={() => speak(helpTr, 'tr-TR')} />
       </Card>
       <H>내 긴급연락망 · 여행사 · 보험사</H>
-      {trip.contacts.length === 0 && <Text style={s.mute}>준비 탭에서 연락처를 등록하세요.</Text>}
+      {trip.contacts.length === 0 && <Text style={s.mute}>홈 탭의 준비 화면에서 연락처를 등록하세요.</Text>}
       {trip.contacts.map((c, i) => (
         <Card key={i}><Text style={s.title}>{c.name} · {c.phone}</Text>
           <View style={s.row}>
@@ -226,11 +226,48 @@ function Sos({ trip }: { trip: Trip }) {
   );
 }
 
-const TABS = [
-  { k: 'plan', l: '일정', e: 'JOURNEY' }, { k: 'prep', l: '준비', e: 'PREP' },
-  { k: 'local', l: '현지', e: 'TODAY' }, { k: 'tr', l: '통역', e: 'TALK' }, { k: 'sos', l: 'SOS', e: 'HELP' },
-  { k: 'fb', l: '의견', e: 'FEEDBACK' },
-] as const;
+// 하단 탭은 4개만 — SOS는 상단 헤더의 상시 버튼으로, 준비물/의견은 홈에서 바로가기로 연결한다
+type TabKey = 'home' | 'plan' | 'local' | 'ai' | 'prep' | 'sos' | 'fb';
+const TABS: { k: TabKey; l: string; e: string }[] = [
+  { k: 'home', l: '홈', e: 'HOME' }, { k: 'plan', l: '일정', e: 'JOURNEY' },
+  { k: 'local', l: '현지', e: 'TODAY' }, { k: 'ai', l: 'AI', e: 'AI' },
+];
+
+// ---------- 홈 — 내 여행 요약 + 준비물 · 의견으로 가는 길 ----------
+function Home({ trip, go }: { trip: Trip; go: (k: TabKey) => void }) {
+  const p = trip.profile;
+  const started = trip.itineraryId != null || trip.bookings.length > 0 || trip.step > 0;
+  return (
+    <>
+      <H>홈</H>
+      {started && (
+        <Card style={{ backgroundColor: C.accentSoft }}>
+          <Text style={s.eyebrow}>MY JOURNEY</Text>
+          <Text style={s.title}>{trip.destination} · {p.travelers}명({COMPANIONS.find(c => c.k === p.companion)?.l}) · {totalNights(p)}박</Text>
+          <Text style={s.body}>{p.depDate} 출발 → {p.retDate} 귀가</Text>
+          <Btn label="일정 이어서 보기" onPress={() => go('plan')} />
+        </Card>
+      )}
+      {!started && (
+        <Card>
+          <Text style={s.title}>아직 만든 여행이 없어요</Text>
+          <Text style={s.mute}>“일정” 탭에서 내 여행을 만들어보세요.</Text>
+          <Btn label="일정 만들러 가기" onPress={() => go('plan')} />
+        </Card>
+      )}
+      <Card>
+        <Text style={s.title}>🧳 준비물 · 리마인드</Text>
+        <Text style={s.mute}>출발 전 체크리스트와 긴급연락망을 관리하세요.</Text>
+        <Btn kind="ghost" label="준비 화면 열기" onPress={() => go('prep')} />
+      </Card>
+      <Card>
+        <Text style={s.title}>📧 의견 보내기</Text>
+        <Text style={s.mute}>앱을 써 보신 소감을 남겨 주세요.</Text>
+        <Btn kind="ghost" label="의견 작성하기" onPress={() => go('fb')} />
+      </Card>
+    </>
+  );
+}
 
 // ---------- 테스터 의견 보내기 ----------
 const FB_AXES = [
@@ -310,14 +347,15 @@ export default function App() {
 
 function Main() {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<(typeof TABS)[number]['k']>('plan');
+  const [tab, setTab] = useState<TabKey>('home');
   const [trip, setTripState] = useState<Trip>(emptyTrip());
   const [ready, setReady] = useState(false);
   useEffect(() => { AsyncStorage.getItem(KEY).then(v => { if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); } setReady(true); }); }, []);
   const setTrip = (t: Trip) => { setTripState(t); AsyncStorage.setItem(KEY, JSON.stringify(t)); };
   const [landing, setLanding] = useState(true);
   if (!ready) return null;
-  if (landing) return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => setLanding(false)} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+  // "내 여행 만들기"는 참고 화면 구성처럼 홈이 아니라 바로 여행 인터뷰로 들어간다
+  if (landing) return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
   return (
     <View style={[s.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
@@ -329,10 +367,11 @@ function Main() {
         <Pressable style={s.sosBtn} onPress={() => setTab('sos')} accessibilityRole="button" accessibilityLabel="SOS"><Text style={s.sosT}>SOS</Text></Pressable>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        {tab === 'home' && <Home trip={trip} go={setTab} />}
         {tab === 'plan' && <PlanScreen trip={trip} setTrip={setTrip} />}
-        {tab === 'prep' && <Prep trip={trip} setTrip={setTrip} />}
         {tab === 'local' && <Local />}
-        {tab === 'tr' && <Translate />}
+        {tab === 'ai' && <Translate />}
+        {tab === 'prep' && <Prep trip={trip} setTrip={setTrip} />}
         {tab === 'sos' && <Sos trip={trip} />}
         {tab === 'fb' && <Feedback />}
       </ScrollView>

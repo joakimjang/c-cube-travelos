@@ -9,7 +9,13 @@ import {
 } from './plan';
 import { Bar, Btn, C, Card, Chip, Eyebrow, H, Stepper, s } from './ui';
 
-const STEPS = ['기본 정보', '여행 스타일', '특별 고려', '추천 · 결제'];
+// 한 화면에 한 가지 결정만 — 단계를 잘게 나눠 각 화면이 하나의 질문에 집중하게 한다
+const STEP = {
+  DEST: 0, TRAVELERS: 1, DATES: 2, FLIGHTS: 3, STYLE: 4, DNA: 5, CONSIDER: 6, RECOMMEND: 7, REVIEW: 8,
+} as const;
+const STEP_LABELS = ['목적지', '인원·동반자', '날짜', '항공편', '여행 스타일', 'TRAVELLER DNA', '특별 고려', '추천', '최종 확인'];
+const LAST_STEP = STEP_LABELS.length - 1;
+
 const toggleIn = (arr: string[], v: string) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 
 // 선택한 스타일 + 배려 사항으로 Traveller DNA 점수를 계산한다
@@ -97,68 +103,85 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
   const nights = totalNights(p);
 
   const canNext =
-    step === 0 ? nights >= 1 && p.travelers >= 1 && !![p.outFrom, p.outTo, p.retFrom, p.retTo, trip.destination].every(x => x.trim())
-      : step === 1 ? p.styles.length > 0 : true;
+    step === STEP.DEST ? trip.destination.trim().length > 0
+      : step === STEP.DATES ? nights >= 1
+      : step === STEP.FLIGHTS ? [p.outFrom, p.outTo, p.retFrom, p.retTo].every(x => x.trim())
+      : step === STEP.STYLE ? p.styles.length > 0
+      : step === STEP.RECOMMEND ? trip.itineraryId != null
+      : true;
 
   return (
     <>
-      <Eyebrow>STEP {step + 1} / {STEPS.length} · PLAN</Eyebrow>
+      <Eyebrow>STEP {step + 1} / {STEP_LABELS.length} · {STEP_LABELS[step]}</Eyebrow>
       <H>여행 일정 만들기</H>
-      <View style={s.progress}>{STEPS.map((t, i) => <View key={t} style={[s.seg, i <= step && { backgroundColor: C.accent }]} />)}</View>
-      <View style={s.row}>
-        {STEPS.map((t, i) => <Chip key={t} label={`${i + 1}. ${t}`} on={i === step} onPress={() => (i <= step || canNext) && setStep(i)} />)}
-      </View>
+      <View style={s.progress}>{STEP_LABELS.map((t, i) => <View key={t} style={[s.seg, i <= step && { backgroundColor: C.accent }]} />)}</View>
 
-      {step === 0 && (
-        <>
-          <Card>
-            <Text style={s.label}>여행 국가/행선지</Text>
-            <TextInput style={s.input} value={trip.destination} onChangeText={v => setTrip({ ...trip, destination: v, itineraryId: null, selected: [] })} />
-            <Text style={s.label}>여행자 수 (본인 포함)</Text>
-            <Stepper value={p.travelers} min={1} max={20} unit="명" onChange={n => setP({ travelers: n, rooms: Math.min(p.rooms, n) })} />
-            <Text style={s.label}>동반자와의 관계</Text>
-            <View style={s.row}>{COMPANIONS.map(c => <Chip key={c.k} label={c.l} on={p.companion === c.k} onPress={() => setP({ companion: c.k })} />)}</View>
-            <Text style={s.label}>필요 객실 수</Text>
-            <Stepper value={p.rooms} min={1} max={p.travelers} unit="실" onChange={n => setP({ rooms: n })} />
-          </Card>
-          <Card>
-            <Text style={s.title}>출발</Text>
-            <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />
-            <HalfPick value={p.depHalf} onChange={h => setP({ depHalf: h })} />
-            <Text style={s.title}>귀가</Text>
-            <DateField value={p.retDate} min={p.depDate} onChange={v => setP({ retDate: v })} />
-            <HalfPick value={p.retHalf} onChange={h => setP({ retHalf: h })} />
-            <Text style={nights >= 1 ? s.sub : s.warn}>{nights >= 1 ? `${nights}박 ${nights + 1}일` : '귀가일은 출발일보다 늦어야 해요'}</Text>
-          </Card>
-          <Card>
-            <Text style={s.title}>가는 편</Text>
-            <View style={s.row}>
-              <TextInput style={[s.input, { flex: 1 }]} placeholder="출발지" value={p.outFrom} onChangeText={v => setP({ outFrom: v })} />
-              <Text>→</Text>
-              <TextInput style={[s.input, { flex: 1 }]} placeholder="행선지" value={p.outTo} onChangeText={v => setP({ outTo: v })} />
-            </View>
-            <Text style={s.title}>오는 편</Text>
-            <View style={s.row}>
-              <TextInput style={[s.input, { flex: 1 }]} placeholder="출발지" value={p.retFrom} onChangeText={v => setP({ retFrom: v })} />
-              <Text>→</Text>
-              <TextInput style={[s.input, { flex: 1 }]} placeholder="도착지" value={p.retTo} onChangeText={v => setP({ retTo: v })} />
-            </View>
-          </Card>
-        </>
+      {step === STEP.DEST && (
+        <Card>
+          <Text style={s.label}>여행 국가 · 행선지</Text>
+          <TextInput style={s.input} value={trip.destination} placeholder="예: 튀르키예"
+            onChangeText={v => setTrip({ ...trip, destination: v, itineraryId: null, selected: [] })} />
+          <Text style={s.mute}>가고 싶은 나라나 도시를 적어주세요. 나중에 언제든 바꿀 수 있어요.</Text>
+        </Card>
       )}
 
-      {step === 1 && (
-        <>
+      {step === STEP.TRAVELERS && (
+        <Card>
+          <Text style={s.label}>여행자 수 (본인 포함)</Text>
+          <Stepper value={p.travelers} min={1} max={20} unit="명" onChange={n => setP({ travelers: n, rooms: Math.min(p.rooms, n) })} />
+          <Text style={s.label}>동반자와의 관계</Text>
+          <View style={s.row}>{COMPANIONS.map(c => <Chip key={c.k} label={c.l} on={p.companion === c.k} onPress={() => setP({ companion: c.k })} />)}</View>
+          <Text style={s.label}>필요 객실 수</Text>
+          <Stepper value={p.rooms} min={1} max={p.travelers} unit="실" onChange={n => setP({ rooms: n })} />
+        </Card>
+      )}
+
+      {step === STEP.DATES && (
+        <Card>
+          <Text style={s.title}>출발</Text>
+          <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />
+          <HalfPick value={p.depHalf} onChange={h => setP({ depHalf: h })} />
+          <Text style={s.title}>귀가</Text>
+          <DateField value={p.retDate} min={p.depDate} onChange={v => setP({ retDate: v })} />
+          <HalfPick value={p.retHalf} onChange={h => setP({ retHalf: h })} />
+          <Text style={nights >= 1 ? s.sub : s.warn}>{nights >= 1 ? `${nights}박 ${nights + 1}일` : '귀가일은 출발일보다 늦어야 해요'}</Text>
+        </Card>
+      )}
+
+      {step === STEP.FLIGHTS && (
+        <Card>
+          <Text style={s.title}>가는 편</Text>
+          <View style={s.row}>
+            <TextInput style={[s.input, { flex: 1 }]} placeholder="출발지" value={p.outFrom} onChangeText={v => setP({ outFrom: v })} />
+            <Text>→</Text>
+            <TextInput style={[s.input, { flex: 1 }]} placeholder="행선지" value={p.outTo} onChangeText={v => setP({ outTo: v })} />
+          </View>
+          <Text style={s.title}>오는 편</Text>
+          <View style={s.row}>
+            <TextInput style={[s.input, { flex: 1 }]} placeholder="출발지" value={p.retFrom} onChangeText={v => setP({ retFrom: v })} />
+            <Text>→</Text>
+            <TextInput style={[s.input, { flex: 1 }]} placeholder="도착지" value={p.retTo} onChangeText={v => setP({ retTo: v })} />
+          </View>
+        </Card>
+      )}
+
+      {step === STEP.STYLE && (
         <Card>
           <Text style={s.title}>어떤 여행을 원하세요? (복수 선택)</Text>
           <Text style={s.mute}>선택하면 “여행 DNA”로 저장되어 추천에 반영돼요.</Text>
           <View style={s.row}>{STYLES.map(x => <Chip key={x} label={x} on={p.styles.includes(x)} onPress={() => setP({ styles: toggleIn(p.styles, x) })} />)}</View>
         </Card>
-        {p.styles.length > 0 && <Dna p={p} />}
+      )}
+
+      {step === STEP.DNA && (
+        <>
+          <Text style={s.mute}>답해주신 내용을 이렇게 읽었어요. 언제든 “이전”을 눌러 다시 바꿀 수 있어요.</Text>
+          <Dna p={p} />
+          <Text style={[s.title, { marginTop: 4 }]}>이게 당신의 여행 스타일인가요?</Text>
         </>
       )}
 
-      {step === 2 && (
+      {step === STEP.CONSIDER && (
         <>
           <Card>
             <Text style={s.title}>🍽 가리는 음식</Text>
@@ -176,11 +199,14 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
         </>
       )}
 
-      {step === 3 && <Recommend trip={trip} setTrip={setTrip} />}
+      {(step === STEP.RECOMMEND || step === STEP.REVIEW) && <Recommend trip={trip} setTrip={setTrip} />}
 
       <View style={s.row}>
         {step > 0 && <Btn kind="ghost" label="이전" onPress={() => setStep(step - 1)} />}
-        {step < 3 && <Btn label={step === 2 ? '확인하고 추천 받기' : '다음'} disabled={!canNext} onPress={() => setStep(step + 1)} />}
+        {step < LAST_STEP && (
+          <Btn label={step === STEP.CONSIDER ? '확인하고 추천 받기' : step === STEP.DNA ? '맞아요, 다음' : '다음'}
+            disabled={!canNext} onPress={() => setStep(step + 1)} />
+        )}
       </View>
     </>
   );
@@ -193,6 +219,8 @@ function nightsBetweenSafe(dep: string, ret: string) {
   return fmtDate(d);
 }
 
+// RECOMMEND(항목 고르기)와 REVIEW(최종 확인 · 예약)는 같은 파생 데이터를 쓰므로
+// 한 컴포넌트 안에서 trip.step으로 분기한다 — 훅 순서를 흔들지 않기 위해서다.
 function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
   const insets = useSafeAreaInsets();
   const p = trip.profile;
@@ -208,6 +236,8 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
   const chosen = allRecs.filter(r => trip.selected.includes(r.id));
   const total = chosen.reduce((a, r) => a + r.cost, 0);
   const site = SITES.find(x => x.id === trip.siteId);
+  const chosenRank = ranked.find(r => r.itin.id === trip.itineraryId);
+  const matchPct = chosenRank ? Math.max(50, Math.min(99, 70 + chosenRank.score * 4)) : null;
 
   const [pay, setPay] = useState(false);
   const [method, setMethod] = useState('카드');
@@ -246,26 +276,85 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
   const closePay = () => { setPay(false); setState('ready'); setAgree(false); };
 
   const lbl = (x: string[]) => (x.length ? x.join(', ') : '없음');
+
+  const paymentModal = (
+    <Modal visible={pay} animationType="slide" transparent statusBarTranslucent onRequestClose={closePay}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+        <View style={{ backgroundColor: C.bg, borderTopWidth: 3, borderColor: C.accent, maxHeight: '88%', paddingBottom: Math.max(insets.bottom, 12) }}>
+          {state === 'done' ? (
+            <View style={{ padding: 20, gap: 10 }}>
+              <Text style={s.h}>예약 요청이 접수됐어요 (데모)</Text>
+              <Text style={s.body}>{site?.name}에 {chosen.length}개 항목 예약 요청을 준비했습니다. 공급처의 확정 통보 전까지는 “확정”이 아니에요. 준비물과 리마인드는 “홈” 탭에서 확인하세요.</Text>
+              <Btn label="닫기" onPress={closePay} />
+            </View>
+          ) : (
+            <ScrollView contentContainerStyle={{ padding: 16 }}>
+              <Text style={s.h}>통합 결제 · {site?.name}</Text>
+              {chosen.map(r => (
+                <View key={r.id} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
+                  <Text style={[s.body, { flex: 1 }]}>{r.icon} {r.name}</Text>
+                  <Text style={s.title}>{won(r.cost)}</Text>
+                </View>
+              ))}
+              <Text style={[s.h, { color: C.accent }]}>총 금액 {won(total)} ({p.travelers}인 기준)</Text>
+              <Text style={s.label}>결제 수단</Text>
+              <View style={s.row}>{['카드', '간편결제', '계좌이체'].map(m => <Chip key={m} label={m} on={method === m} onPress={() => setMethod(m)} />)}</View>
+              <Pressable style={[s.row, { marginTop: 12 }]} onPress={() => setAgree(!agree)}>
+                <Text style={s.body}>{agree ? '☑' : '☐'} 예약 조건 및 취소·환불 규정에 동의합니다</Text>
+              </Pressable>
+              <Text style={s.mute}>※ 데모 결제입니다. 실제 카드 결제는 제휴 사이트·PG 연동 후 처리됩니다.</Text>
+              <Btn label={state === 'busy' ? '결제 중…' : `${won(total)} 결제하기`} disabled={!agree || state === 'busy'} onPress={doPay} />
+              <Btn kind="ghost" label="취소" onPress={closePay} />
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+
+  if (trip.step === STEP.REVIEW) {
+    return (
+      <>
+        <Card style={{ backgroundColor: C.accentSoft }}>
+          <Text style={s.eyebrow}>JOURNEY REVIEW</Text>
+          <Text style={s.title}>최종 확인{matchPct != null ? ` · 적합도 ${matchPct}%` : ''}</Text>
+          <Text style={s.body}>{trip.destination} · {p.travelers}명({COMPANIONS.find(c => c.k === p.companion)?.l}) · 객실 {p.rooms}실</Text>
+          <Text style={s.body}>{p.depDate} {p.depHalf === 'AM' ? '오전' : '오후'} 출발 → {p.retDate} {p.retHalf === 'AM' ? '오전' : '오후'} 귀가 ({totalNights(p)}박)</Text>
+          <Text style={s.body}>가는 편 {p.outFrom}→{p.outTo} / 오는 편 {p.retFrom}→{p.retTo}</Text>
+          <Text style={s.body}>🧬 여행 DNA: {lbl(p.styles)}</Text>
+          <Text style={s.body}>🍽 음식: {lbl(p.diet)}</Text>
+          <Text style={s.body}>🩺 배려: {lbl(p.mobility)}{p.notes ? ` · ${p.notes}` : ''}</Text>
+        </Card>
+
+        {itin && plan.map(c => (
+          <Card key={c.city}>
+            <Text style={s.title}>{c.city} · {c.nights}박</Text>
+            {c.plan.map(t => <Text key={t} style={s.body}>· {t}</Text>)}
+          </Card>
+        ))}
+
+        {trip.bookings.length > 0 && (
+          <Card>
+            <Text style={s.title}>예약 요청 {trip.bookings.length}건 준비됨</Text>
+            {trip.bookings.map((b, i) => <Text key={i} style={s.mute}>{b.at} · {b.site} · {won(b.total)} ({b.lines.length}개 항목)</Text>)}
+          </Card>
+        )}
+
+        <Card style={s.sel}>
+          <Text style={s.eyebrow}>ESTIMATED TOTAL</Text>
+          <Text style={s.title}>선택 {chosen.length}개 · 예상 합계 {won(total)} / {p.travelers}인 기준</Text>
+          <Text style={s.mute}>포함: 선택한 항공·호텔·투어·입장권 (객실 {p.rooms}실). 불포함: 식사, 여행자 보험, 개인 경비, 수수료·환율 변동분. 최종 금액은 공급 사이트 확인 후 확정됩니다.</Text>
+          <Btn label="선택 항목 한 번에 예약 요청" disabled={!chosen.length || !site} onPress={() => setPay(true)} />
+          {!site && <Text style={s.warn}>이전 화면에서 여행 사이트를 먼저 선택해 주세요.</Text>}
+        </Card>
+
+        {paymentModal}
+      </>
+    );
+  }
+
   return (
     <>
-      <Card style={{ backgroundColor: C.accentSoft }}>
-        <Text style={s.eyebrow}>MY JOURNEY</Text>
-        <Text style={s.title}>내 여행 요약</Text>
-        <Text style={s.body}>{trip.destination} · {p.travelers}명({COMPANIONS.find(c => c.k === p.companion)?.l}) · 객실 {p.rooms}실</Text>
-        <Text style={s.body}>{p.depDate} {p.depHalf === 'AM' ? '오전' : '오후'} 출발 → {p.retDate} {p.retHalf === 'AM' ? '오전' : '오후'} 귀가 ({totalNights(p)}박)</Text>
-        <Text style={s.body}>가는 편 {p.outFrom}→{p.outTo} / 오는 편 {p.retFrom}→{p.retTo}</Text>
-        <Text style={s.body}>🧬 여행 DNA: {lbl(p.styles)}</Text>
-        <Text style={s.body}>🍽 음식: {lbl(p.diet)}</Text>
-        <Text style={s.body}>🩺 배려: {lbl(p.mobility)}{p.notes ? ` · ${p.notes}` : ''}</Text>
-      </Card>
-
-      {trip.bookings.length > 0 && (
-        <Card>
-          <Text style={s.title}>예약 요청 {trip.bookings.length}건 준비됨</Text>
-          {trip.bookings.map((b, i) => <Text key={i} style={s.mute}>{b.at} · {b.site} · {won(b.total)} ({b.lines.length}개 항목)</Text>)}
-        </Card>
-      )}
-
       <H>여행 사이트 선택</H>
       <View style={s.row}>{SITES.map(x => <Chip key={x.id} label={x.name} on={trip.siteId === x.id} onPress={() => setTrip({ ...trip, siteId: x.id })} />)}</View>
       {site && <Text style={s.mute}>{site.desc}</Text>}
@@ -326,48 +415,9 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
           {section('ticket').map(r => <ItemRow key={r.id} r={r} on={trip.selected.includes(r.id)} hint={hint(r)} onPress={() => toggle(r)} />)}
         </>
       )}
-      {!itin && <Text style={s.mute}>일정을 선택하면 호텔·현지 투어·입장권이 이어서 안내돼요.</Text>}
+      {!itin && <Text style={s.mute}>일정을 선택하면 호텔·현지 투어·입장권이 이어서 안내되고, 다음 화면에서 최종 확인·예약을 할 수 있어요.</Text>}
 
-      <Card style={s.sel}>
-        <Text style={s.eyebrow}>ESTIMATED TOTAL</Text>
-        <Text style={s.title}>선택 {chosen.length}개 · 예상 합계 {won(total)} / {p.travelers}인 기준</Text>
-        <Text style={s.mute}>포함: 선택한 항공·호텔·투어·입장권 (객실 {p.rooms}실). 불포함: 식사, 여행자 보험, 개인 경비, 수수료·환율 변동분. 최종 금액은 공급 사이트 확인 후 확정됩니다.</Text>
-        <Btn label="선택 항목 한 번에 예약 요청" disabled={!chosen.length || !site} onPress={() => setPay(true)} />
-        {!site && <Text style={s.warn}>위에서 여행 사이트를 먼저 선택해 주세요.</Text>}
-      </Card>
-
-      <Modal visible={pay} animationType="slide" transparent statusBarTranslucent onRequestClose={closePay}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
-          <View style={{ backgroundColor: C.bg, borderTopWidth: 3, borderColor: C.accent, maxHeight: '88%', paddingBottom: Math.max(insets.bottom, 12) }}>
-            {state === 'done' ? (
-              <View style={{ padding: 20, gap: 10 }}>
-                <Text style={s.h}>예약 요청이 접수됐어요 (데모)</Text>
-                <Text style={s.body}>{site?.name}에 {chosen.length}개 항목 예약 요청을 준비했습니다. 공급처의 확정 통보 전까지는 “확정”이 아니에요. 준비물과 리마인드는 “준비” 탭에서 확인하세요.</Text>
-                <Btn label="닫기" onPress={closePay} />
-              </View>
-            ) : (
-              <ScrollView contentContainerStyle={{ padding: 16 }}>
-                <Text style={s.h}>통합 결제 · {site?.name}</Text>
-                {chosen.map(r => (
-                  <View key={r.id} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
-                    <Text style={[s.body, { flex: 1 }]}>{r.icon} {r.name}</Text>
-                    <Text style={s.title}>{won(r.cost)}</Text>
-                  </View>
-                ))}
-                <Text style={[s.h, { color: C.accent }]}>총 금액 {won(total)} ({p.travelers}인 기준)</Text>
-                <Text style={s.label}>결제 수단</Text>
-                <View style={s.row}>{['카드', '간편결제', '계좌이체'].map(m => <Chip key={m} label={m} on={method === m} onPress={() => setMethod(m)} />)}</View>
-                <Pressable style={[s.row, { marginTop: 12 }]} onPress={() => setAgree(!agree)}>
-                  <Text style={s.body}>{agree ? '☑' : '☐'} 예약 조건 및 취소·환불 규정에 동의합니다</Text>
-                </Pressable>
-                <Text style={s.mute}>※ 데모 결제입니다. 실제 카드 결제는 제휴 사이트·PG 연동 후 처리됩니다.</Text>
-                <Btn label={state === 'busy' ? '결제 중…' : `${won(total)} 결제하기`} disabled={!agree || state === 'busy'} onPress={doPay} />
-                <Btn kind="ghost" label="취소" onPress={closePay} />
-              </ScrollView>
-            )}
-          </View>
-        </View>
-      </Modal>
+      {paymentModal}
     </>
   );
 }
