@@ -232,6 +232,24 @@ const TABS: { k: TabKey; l: string; e: string }[] = [
   { k: 'home', l: '홈', e: 'HOME' }, { k: 'plan', l: '일정', e: 'JOURNEY' },
   { k: 'local', l: '현지', e: 'TODAY' }, { k: 'ai', l: 'AI', e: 'AI' },
 ];
+const TAB_ORDER: TabKey[] = ['home', 'plan', 'local', 'ai'];
+const SUB_SCREENS: TabKey[] = ['prep', 'sos', 'fb'];
+
+// 일정 탭은 자체 단계별 이전/다음이 있으니 제외하고, 나머지 모든 화면 맨 아래에
+// "← 이전 / 다음 →"을 둬 실제 작동하는 것처럼 어디서든 넘나들 수 있게 한다
+function ScreenNav({ tab, go }: { tab: TabKey; go: (k: TabKey) => void }) {
+  if (tab === 'plan') return null;
+  const i = TAB_ORDER.indexOf(tab);
+  const back = SUB_SCREENS.includes(tab) ? 'home' : i > 0 ? TAB_ORDER[i - 1] : null;
+  const fwd = SUB_SCREENS.includes(tab) ? null : TAB_ORDER[(i + 1) % TAB_ORDER.length];
+  if (!back && !fwd) return null;
+  return (
+    <View style={[s.row, { flexWrap: 'nowrap', marginTop: 16 }]}>
+      {back && <Btn kind="ghost" label="이전" onPress={() => go(back as TabKey)} />}
+      {fwd && <Btn label="다음" onPress={() => go(fwd)} />}
+    </View>
+  );
+}
 
 // ---------- 홈 — 내 여행 요약 + 준비물 · 의견으로 가는 길 ----------
 function Home({ trip, go }: { trip: Trip; go: (k: TabKey) => void }) {
@@ -401,16 +419,18 @@ function Main() {
   useEffect(() => { AsyncStorage.getItem(KEY).then(v => { if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); } setReady(true); }); }, []);
   const setTrip = (t: Trip) => { setTripState(t); AsyncStorage.setItem(KEY, JSON.stringify(t)); };
   const [landing, setLanding] = useState<'hero' | 'browse' | false>('hero');
+  // 고정 하단 탭바 높이만큼 스크롤 여백을 둬서, 끝까지 내렸을 때 마지막 버튼이 탭바에 가리지 않게 한다
+  const [tabBarH, setTabBarH] = useState(80);
   if (!ready) return null;
   // "내 여행 만들기"는 참고 화면 구성처럼 홈이 아니라 바로 여행 인터뷰로 들어간다
   // "둘러보기"는 먼저 공급사 사이트 미리보기(01a)를 보여주고, 거기서 "내 취향으로 추천받기"를 눌러야
   // 인터뷰를 건너뛰고 기본 프로필(emptyTrip)로 바로 추천·예약 화면에 들어간다
   const startBrowse = () => { setTrip({ ...trip, step: STEP.RECOMMEND }); setTab('plan'); setLanding(false); };
   if (landing === 'hero') {
-    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onBrowse={() => setLanding('browse')} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onBrowse={() => setLanding('browse')} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
   }
   if (landing === 'browse') {
-    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><StatusBar style="dark" /><TravelShopPreview onContinue={startBrowse} onBack={() => setLanding('hero')} /></View>;
+    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}><StatusBar style="dark" /><TravelShopPreview onContinue={startBrowse} onBack={() => setLanding('hero')} /></View>;
   }
   return (
     <View style={[s.safe, { paddingTop: insets.top }]}>
@@ -422,7 +442,7 @@ function Main() {
         </Pressable>
         <Pressable style={s.sosBtn} onPress={() => setTab('sos')} accessibilityRole="button" accessibilityLabel="SOS"><Text style={s.sosT}>SOS</Text></Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: tabBarH + 24 }} keyboardShouldPersistTaps="handled">
         {tab === 'home' && <Home trip={trip} go={setTab} />}
         {tab === 'plan' && <PlanScreen trip={trip} setTrip={setTrip} />}
         {tab === 'local' && <Local />}
@@ -430,8 +450,9 @@ function Main() {
         {tab === 'prep' && <Prep trip={trip} setTrip={setTrip} />}
         {tab === 'sos' && <Sos trip={trip} />}
         {tab === 'fb' && <Feedback />}
+        <ScreenNav tab={tab} go={setTab} />
       </ScrollView>
-      <View style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View onLayout={e => setTabBarH(e.nativeEvent.layout.height)} style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {TABS.map(t => (
           <Pressable key={t.k} style={s.tab} onPress={() => setTab(t.k)}>
             <Text style={[s.tabT, tab === t.k && { color: C.accent }]}>{t.e}</Text>
