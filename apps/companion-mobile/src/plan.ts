@@ -19,10 +19,14 @@ export type Profile = {
   styles: string[]; diet: string[]; mobility: string[]; notes: string;
 };
 export type Booking = { at: string; site: string; total: number; lines: { name: string; amount: number }[] };
+// 실제 예약에 필요한 탑승자 정보 — 데모 단계에서는 입력란만 보여주고 필수는 아니다(가상 값도 괜찮음)
+export type TravelerInfo = { name: string; gender: string; age: string; rrn: string; passport: string; phone: string };
+export const emptyTravelerInfo = (): TravelerInfo => ({ name: '', gender: '', age: '', rrn: '', passport: '', phone: '' });
 export type Trip = {
   destination: string; profile: Profile; step: number;
   itineraryId: string | null; selected: string[]; bookings: Booking[];
   checked: number[]; contacts: { name: string; phone: string }[];
+  travelerInfos: TravelerInfo[];
 };
 export type SavedPlan = { id: string; label: string; trip: Trip; total: number; savedAt: string; archived?: boolean };
 
@@ -34,7 +38,7 @@ export const nightsBetween = (a: string, b: string) =>
   Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / 86400000);
 
 export const emptyTrip = (): Trip => ({
-  destination: '이스탄불', step: 0, itineraryId: null, selected: [], bookings: [], checked: [], contacts: [],
+  destination: '이스탄불', step: 0, itineraryId: null, selected: [], bookings: [], checked: [], contacts: [], travelerInfos: [],
   profile: {
     travelers: 2, companion: 'couple', rooms: 1,
     depDate: addDays(30), depHalf: 'AM', retDate: addDays(38), retHalf: 'PM',

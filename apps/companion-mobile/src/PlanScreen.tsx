@@ -4,8 +4,8 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { won } from './data';
 import {
-  CATALOG, COMPANIONS, DIET, ITINERARIES, MOBILITY, Profile, Rec, SavedPlan, STYLES, Trip,
-  buildLegs, defaultSelection, evalItem, fmtDate, flightItems, nightsByCity, parseDate, rankItineraries, totalNights,
+  CATALOG, COMPANIONS, DIET, ITINERARIES, MOBILITY, Profile, Rec, SavedPlan, STYLES, Trip, TravelerInfo,
+  buildLegs, defaultSelection, emptyTravelerInfo, evalItem, fmtDate, flightItems, nightsByCity, parseDate, rankItineraries, totalNights,
 } from './plan';
 import { Bar, Btn, C, Card, Chip, Eyebrow, H, ListRow, Stepper, s } from './ui';
 
@@ -403,6 +403,13 @@ function Recommend({ trip, setTrip, plans, onSavePlan, autoPay, onAutoPayHandled
   const saveToSlot = (overwriteId?: string) => { onSavePlan(total, overwriteId); setState('saved'); setPickSlot(false); };
   const onPressSave = () => { if (activePlans.length >= 3) setPickSlot(true); else saveToSlot(); };
 
+  // 실제 예약엔 탑승자별 정보가 필요하다는 걸 보여주는 입력란 — 인원 수만큼, 비워도 결제는 진행된다
+  const travelerInfos = Array.from({ length: p.travelers }, (_, i) => trip.travelerInfos[i] ?? emptyTravelerInfo());
+  const setTravelerField = (i: number, patch: Partial<TravelerInfo>) => {
+    const next = [...travelerInfos]; next[i] = { ...next[i], ...patch };
+    setTrip({ ...trip, travelerInfos: next });
+  };
+
   const lbl = (x: string[]) => (x.length ? x.join(', ') : '없음');
 
   const paymentModal = (
@@ -440,6 +447,23 @@ function Recommend({ trip, setTrip, plans, onSavePlan, autoPay, onAutoPayHandled
                 </View>
               ))}
               <Text style={[s.h, { color: C.accent }]}>총 금액 {won(total)} ({p.travelers}인 기준)</Text>
+
+              <Text style={s.label}>예약자 정보</Text>
+              <Text style={s.mute}>실제 예약 시 필요한 정보예요. 지금은 꼭 채우지 않아도 결제를 진행할 수 있어요 (가상의 값도 괜찮아요).</Text>
+              {travelerInfos.map((t, i) => (
+                <Card key={i}>
+                  <Text style={s.title}>{i === 0 ? '예약자 (본인)' : `동반자 ${i}`}</Text>
+                  <View style={[s.row, { flexWrap: 'nowrap' }]}>
+                    <TextInput style={[s.input, { flex: 2, minWidth: 0 }]} placeholder="이름" value={t.name} onChangeText={v => setTravelerField(i, { name: v })} />
+                    <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="성별" value={t.gender} onChangeText={v => setTravelerField(i, { gender: v })} />
+                    <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="나이" value={t.age} keyboardType="number-pad" onChangeText={v => setTravelerField(i, { age: v })} />
+                  </View>
+                  <TextInput style={s.input} placeholder="주민등록번호" value={t.rrn} onChangeText={v => setTravelerField(i, { rrn: v })} />
+                  <TextInput style={s.input} placeholder="여권 번호" value={t.passport} onChangeText={v => setTravelerField(i, { passport: v })} />
+                  <TextInput style={s.input} placeholder="연락처" value={t.phone} keyboardType="phone-pad" onChangeText={v => setTravelerField(i, { phone: v })} />
+                </Card>
+              ))}
+
               <Text style={s.label}>결제 수단</Text>
               <View style={s.row}>{['카드', '간편결제', '계좌이체'].map(m => <Chip key={m} label={m} on={method === m} onPress={() => setMethod(m)} />)}</View>
               <Pressable style={[s.row, { marginTop: 12 }]} onPress={() => setAgree(!agree)}>
