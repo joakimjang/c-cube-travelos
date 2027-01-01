@@ -16,6 +16,7 @@ export type Spot = {
 };
 
 export const SITES: Site[] = [
+  { id: 'tsb', name: 'TravelShopBooking.com', desc: '항공·숙소·투어·결제 통합 예약', url: 'https://travelshopbooking.com' },
   { id: 'mrt', name: '마이리얼트립', desc: '항공·숙소·투어·티켓 통합', url: 'https://www.myrealtrip.com' },
   { id: 'klook', name: 'Klook', desc: '액티비티·입장권·교통패스', url: 'https://www.klook.com' },
   { id: 'trip', name: 'Trip.com', desc: '항공·호텔·기차 패키지', url: 'https://www.trip.com' },
