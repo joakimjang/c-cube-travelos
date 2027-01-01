@@ -188,37 +188,24 @@ function DestinationStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => 
   );
 }
 
-// Q3·Q4/5 참고 화면처럼 날짜·기간을 자유 입력 대신 선택 목록으로 고르게 한다
+// 가는 날·오는 날을 바로 입력받는 단순한 화면 — 프리셋/박수 선택 없이 날짜 두 개만 고르면 된다
 function DatesStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
   const p = trip.profile;
   const nights = totalNights(p);
   const setP = (patch: Partial<Profile>) => setTrip({ ...trip, profile: { ...p, ...patch }, itineraryId: null, selected: [] });
-  const depPresets = [30, 60, 90].map(n => addDaysStr(new Date(), n));
-  const monthOf = (dstr: string) => parseDate(dstr).toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
-  const [manual, setManual] = useState(!depPresets.includes(p.depDate));
-  const pickDep = (v: string) => { setManual(false); setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) }); };
-  const durations = [7, 8, 10, 14];
   return (
     <>
       <Card>
-        <Text style={s.label}>언제 떠나세요?</Text>
-        <View style={s.listWrap}>
-          {depPresets.map(d => <ListRow key={d} label={`${d} 출발`} caption={monthOf(d)} on={!manual && p.depDate === d} onPress={() => pickDep(d)} />)}
-          <ListRow label="직접 입력" caption="CUSTOM" on={manual} onPress={() => setManual(true)} />
-        </View>
-        {manual && <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />}
+        <Text style={s.label}>가는 날</Text>
+        <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />
       </Card>
       <Card>
-        <Text style={s.label}>얼마나 오래 여행하세요?</Text>
-        <Text style={s.mute}>이동 시간을 빼고 실제로 머무는 박수예요.</Text>
-        <View style={s.listWrap}>
-          {durations.map(n => (
-            <ListRow key={n} label={`${n - 1}박 ${n}일`} caption={`${n}D`} on={nights === n - 1}
-              onPress={() => setP({ retDate: addDaysStr(p.depDate, n - 1) })} />
-          ))}
-        </View>
+        <Text style={s.label}>오는 날</Text>
+        <DateField value={p.retDate} min={p.depDate} onChange={v => setP({ retDate: v })} />
       </Card>
-      <Text style={nights >= 1 ? s.sub : s.warn}>{nights >= 1 ? `${p.depDate} → ${p.retDate}` : '여행 기간을 선택해 주세요'}</Text>
+      <Text style={nights >= 1 ? s.sub : s.warn}>
+        {nights >= 1 ? `${nights}박 ${nights + 1}일 · ${p.depDate} → ${p.retDate}` : '오는 날은 가는 날보다 뒤여야 해요'}
+      </Text>
     </>
   );
 }
