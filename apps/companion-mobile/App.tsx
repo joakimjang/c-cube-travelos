@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -11,8 +11,10 @@ import { CHECKLIST, EMBASSY, PHRASES, SITES, SPOTS, Spot, won } from './src/data
 import { COMPANIONS, SavedPlan, Trip, emptyTrip, totalNights } from './src/plan';
 import { Btn, C, Card, H, s } from './src/ui';
 import { PlanScreen, STEP } from './src/PlanScreen';
+import { LANGUAGES, Lang, t } from './src/i18n';
 
 const KEY = 'mytripdocent.trip.v1';
+const LANG_KEY = 'mytripdocent.lang.v1';
 const PLANS_KEY = 'mytripdocent.plans.v1';
 
 const dist = (a: { latitude: number; longitude: number }, b: { lat: number; lng: number }) => {
@@ -229,9 +231,9 @@ function Sos({ trip }: { trip: Trip }) {
 
 // 하단 탭은 4개만 — SOS는 상단 헤더의 상시 버튼으로, 준비물/의견은 홈에서 바로가기로 연결한다
 type TabKey = 'home' | 'plan' | 'local' | 'ai' | 'prep' | 'sos' | 'fb';
-const TABS: { k: TabKey; l: string; e: string }[] = [
-  { k: 'home', l: '홈', e: 'HOME' }, { k: 'plan', l: '일정', e: 'JOURNEY' },
-  { k: 'local', l: '현지', e: 'TODAY' }, { k: 'ai', l: 'AI', e: 'AI' },
+const tabsFor = (lang: Lang): { k: TabKey; l: string; e: string }[] => [
+  { k: 'home', l: t(lang, 'home'), e: 'HOME' }, { k: 'plan', l: t(lang, 'journey'), e: 'JOURNEY' },
+  { k: 'local', l: t(lang, 'today'), e: 'TODAY' }, { k: 'ai', l: 'AI', e: 'AI' },
 ];
 const TAB_ORDER: TabKey[] = ['home', 'plan', 'local', 'ai'];
 const SUB_SCREENS: TabKey[] = ['prep', 'sos', 'fb'];
@@ -338,10 +340,13 @@ function Feedback() {
   );
 }
 
-function Landing({ onStart, onBrowse, onSos, onMyBookings, onMyPlans, bookingCount, planCount }: {
+function Landing({ onStart, onBrowse, onSos, onMyBookings, onMyPlans, bookingCount, planCount, lang, onChooseLang }: {
   onStart: () => void; onBrowse: () => void; onSos: () => void;
   onMyBookings: () => void; onMyPlans: () => void; bookingCount: number; planCount: number;
+  lang: Lang; onChooseLang: (l: Lang) => void;
 }) {
+  const [showLang, setShowLang] = useState(false);
+  const current = LANGUAGES.find(l => l.code === lang) ?? LANGUAGES[0];
   return (
     <View style={{ flex: 1, backgroundColor: C.dark }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -349,28 +354,31 @@ function Landing({ onStart, onBrowse, onSos, onMyBookings, onMyPlans, bookingCou
           <View style={s.brandDot} />
           <View><Text style={[s.brand, { color: '#fff' }]}>MY TRIP DOCENT</Text><Text style={[s.brandSub, { color: '#C9C5C1' }]}>C-CUBE COMPANION</Text></View>
         </View>
+        <Pressable onPress={() => setShowLang(true)} style={{ borderWidth: 1, borderColor: '#8A8581', paddingHorizontal: 10, paddingVertical: 6, marginRight: 8 }}>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>🌐 {current.label}</Text>
+        </Pressable>
         <Pressable style={s.sosBtn} onPress={onSos}><Text style={s.sosT}>SOS</Text></Pressable>
       </View>
       <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, gap: 8 }}>
         <Text style={[s.brandSub, { color: '#FF9C86' }]}>YOUR PERSONAL JOURNEY</Text>
-        <Text style={[s.hero, { color: '#fff', fontSize: 38, lineHeight: 46 }]}>어떤 여행을{'\n'}꿈꾸고 계세요?</Text>
-        <Text style={{ color: '#C9C5C1', lineHeight: 21 }}>나를 이해하는 여행 설계 · 예약 · 현지 도슨트까지 한 곳에서.</Text>
+        <Text style={[s.hero, { color: '#fff', fontSize: 38, lineHeight: 46 }]}>{t(lang, 'heroQuestion')}</Text>
+        <Text style={{ color: '#C9C5C1', lineHeight: 21 }}>{t(lang, 'heroSub')}</Text>
         {/* Btn의 flexGrow:1은 가로 버튼열에서 쓰려는 것 — flex:1 세로 컨테이너에 혼자 두면 화면을 다 채워버려서 View로 감싼다 */}
-        <View><Btn label="내 여행 만들기" onPress={onStart} /></View>
+        <View><Btn label={t(lang, 'startCta')} onPress={onStart} /></View>
         <Pressable onPress={onBrowse} style={{ borderWidth: 2, borderColor: '#fff', paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>예약 가능한 여행지 둘러보기</Text>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{t(lang, 'browseCta')}</Text>
           <Text style={{ color: '#8A8581', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>TRAVELSHOP</Text>
         </Pressable>
         {(bookingCount > 0 || planCount > 0) && (
           <View style={[s.row, { flexWrap: 'nowrap' }]}>
             {bookingCount > 0 && (
               <Pressable onPress={onMyBookings} style={{ flex: 1, borderWidth: 1, borderColor: '#8A8581', paddingVertical: 10, alignItems: 'center' }}>
-                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>내 예약 ({bookingCount})</Text>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{t(lang, 'myBookings')} ({bookingCount})</Text>
               </Pressable>
             )}
             {planCount > 0 && (
               <Pressable onPress={onMyPlans} style={{ flex: 1, borderWidth: 1, borderColor: '#8A8581', paddingVertical: 10, alignItems: 'center' }}>
-                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>내 플랜 ({planCount})</Text>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{t(lang, 'myPlans')} ({planCount})</Text>
               </Pressable>
             )}
           </View>
@@ -385,6 +393,28 @@ function Landing({ onStart, onBrowse, onSos, onMyBookings, onMyPlans, bookingCou
         </View>
         <Text style={{ color: '#8A8581', fontSize: 10, textAlign: 'center', letterSpacing: 1 }}>SAMPLE DEMO</Text>
       </View>
+      <Modal visible={showLang} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setShowLang(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: C.dark, borderTopWidth: 3, borderColor: C.accent, maxHeight: '75%' }}>
+            <ScrollView contentContainerStyle={{ padding: 20, gap: 4 }}>
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18, marginBottom: 8 }}>{t(lang, 'langPickerTitle')}</Text>
+              {LANGUAGES.map(l => (
+                <Pressable
+                  key={l.code}
+                  disabled={!l.supported}
+                  onPress={() => { onChooseLang(l.code as Lang); setShowLang(false); }}
+                  style={[s.row, { justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderColor: '#333', flexWrap: 'nowrap', opacity: l.supported ? 1 : 0.4 }]}
+                >
+                  <Text style={{ color: l.code === lang ? '#FF9C86' : '#fff', fontWeight: l.code === lang ? '800' : '600', fontSize: 15 }}>{l.label}</Text>
+                  {!l.supported && <Text style={{ color: '#8A8581', fontSize: 11 }}>{t(lang, 'comingSoon')}</Text>}
+                  {l.supported && l.code === lang && <Text style={{ color: '#FF9C86', fontSize: 15 }}>✓</Text>}
+                </Pressable>
+              ))}
+              <View style={{ marginTop: 10 }}><Btn kind="ghost" label={t(lang, 'done')} onPress={() => setShowLang(false)} /></View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -578,16 +608,19 @@ function Main() {
   const [tab, setTab] = useState<TabKey>('home');
   const [trip, setTripState] = useState<Trip>(emptyTrip());
   const [plans, setPlans] = useState<SavedPlan[]>([]);
+  const [lang, setLang] = useState<Lang>('ko');
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(PLANS_KEY)]).then(([v, pv]) => {
+    Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(PLANS_KEY), AsyncStorage.getItem(LANG_KEY)]).then(([v, pv, lv]) => {
       if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); }
       if (pv) setPlans(JSON.parse(pv));
+      if (lv) setLang(lv as Lang);
       setReady(true);
     });
   }, []);
   const setTrip = (t: Trip) => { setTripState(t); AsyncStorage.setItem(KEY, JSON.stringify(t)); };
   useEffect(() => { if (ready) AsyncStorage.setItem(PLANS_KEY, JSON.stringify(plans)); }, [plans, ready]);
+  const chooseLang = (l: Lang) => { setLang(l); AsyncStorage.setItem(LANG_KEY, l); };
   const [landing, setLanding] = useState<'hero' | 'browse' | 'mybookings' | 'myplans' | 'compare' | false>('hero');
   const [autoPay, setAutoPay] = useState(false);
   // 고정 하단 탭바 높이만큼 스크롤 여백을 둬서, 끝까지 내렸을 때 마지막 버튼이 탭바에 가리지 않게 한다
@@ -626,6 +659,8 @@ function Main() {
           onMyPlans={() => setLanding('myplans')}
           bookingCount={trip.bookings.length}
           planCount={plans.filter(pl => !pl.archived).length}
+          lang={lang}
+          onChooseLang={chooseLang}
         />
       </View>
     );
@@ -660,8 +695,8 @@ function Main() {
     <View style={[s.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <View style={s.top}>
-        <Pressable style={{ paddingHorizontal: 10, justifyContent: 'center' }} onPress={() => setLanding('hero')} accessibilityRole="button" accessibilityLabel="홈">
-          <Text style={{ fontWeight: '800', fontSize: 13, color: C.ink }}>🏠 홈</Text>
+        <Pressable style={{ paddingHorizontal: 10, justifyContent: 'center' }} onPress={() => setLanding('hero')} accessibilityRole="button" accessibilityLabel={t(lang, 'home')}>
+          <Text style={{ fontWeight: '800', fontSize: 13, color: C.ink }}>🏠 {t(lang, 'home')}</Text>
         </Pressable>
         <Pressable style={s.brandWrap} onPress={() => setLanding('hero')}>
           <View style={s.brandDot} />
@@ -686,10 +721,10 @@ function Main() {
         <ScreenNav tab={tab} go={setTab} />
       </ScrollView>
       <View onLayout={e => setTabBarH(e.nativeEvent.layout.height)} style={[s.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        {TABS.map(t => (
-          <Pressable key={t.k} style={s.tab} onPress={() => setTab(t.k)}>
-            <Text style={[s.tabT, tab === t.k && { color: C.accent }]}>{t.e}</Text>
-            <Text style={[s.tabL, tab === t.k && { color: C.ink, fontWeight: '800' }]}>{t.l}</Text>
+        {tabsFor(lang).map(tb => (
+          <Pressable key={tb.k} style={s.tab} onPress={() => setTab(tb.k)}>
+            <Text style={[s.tabT, tab === tb.k && { color: C.accent }]}>{tb.e}</Text>
+            <Text style={[s.tabL, tab === tb.k && { color: C.ink, fontWeight: '800' }]}>{tb.l}</Text>
           </Pressable>
         ))}
       </View>
