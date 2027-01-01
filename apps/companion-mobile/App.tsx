@@ -7,12 +7,13 @@ import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
-import { CHECKLIST, EMBASSY, PHRASES, SITES, SPOTS, Spot } from './src/data';
-import { COMPANIONS, Trip, emptyTrip, totalNights } from './src/plan';
+import { CHECKLIST, EMBASSY, PHRASES, SITES, SPOTS, Spot, won } from './src/data';
+import { COMPANIONS, SavedPlan, Trip, emptyTrip, totalNights } from './src/plan';
 import { Btn, C, Card, H, s } from './src/ui';
 import { PlanScreen, STEP } from './src/PlanScreen';
 
 const KEY = 'mytripdocent.trip.v1';
+const PLANS_KEY = 'mytripdocent.plans.v1';
 
 const dist = (a: { latitude: number; longitude: number }, b: { lat: number; lng: number }) => {
   const R = 6371000, r = (d: number) => (d * Math.PI) / 180;
@@ -337,11 +338,17 @@ function Feedback() {
   );
 }
 
-function Landing({ onStart, onBrowse, onSos }: { onStart: () => void; onBrowse: () => void; onSos: () => void }) {
+function Landing({ onStart, onBrowse, onSos, onMyBookings, onMyPlans, bookingCount, planCount }: {
+  onStart: () => void; onBrowse: () => void; onSos: () => void;
+  onMyBookings: () => void; onMyPlans: () => void; bookingCount: number; planCount: number;
+}) {
   return (
     <View style={{ flex: 1, backgroundColor: C.dark }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={[s.brandWrap]}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>C-CUBE COMPANION</Text></View>
+        <View style={[s.brandWrap]}>
+          <View style={s.brandDot} />
+          <View><Text style={[s.brand, { color: '#fff' }]}>MY TRIP DOCENT</Text><Text style={[s.brandSub, { color: '#C9C5C1' }]}>C-CUBE COMPANION</Text></View>
+        </View>
         <Pressable style={s.sosBtn} onPress={onSos}><Text style={s.sosT}>SOS</Text></Pressable>
       </View>
       <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, gap: 8 }}>
@@ -354,6 +361,20 @@ function Landing({ onStart, onBrowse, onSos }: { onStart: () => void; onBrowse: 
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>예약 가능한 여행지 둘러보기</Text>
           <Text style={{ color: '#8A8581', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>TRAVELSHOP</Text>
         </Pressable>
+        {(bookingCount > 0 || planCount > 0) && (
+          <View style={[s.row, { flexWrap: 'nowrap' }]}>
+            {bookingCount > 0 && (
+              <Pressable onPress={onMyBookings} style={{ flex: 1, borderWidth: 1, borderColor: '#8A8581', paddingVertical: 10, alignItems: 'center' }}>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>내 예약 ({bookingCount})</Text>
+              </Pressable>
+            )}
+            {planCount > 0 && (
+              <Pressable onPress={onMyPlans} style={{ flex: 1, borderWidth: 1, borderColor: '#8A8581', paddingVertical: 10, alignItems: 'center' }}>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>내 플랜 ({planCount})</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
         <View style={[s.row, { justifyContent: 'space-between', marginTop: 10 }]}>
           {[['10,000+', 'TOURS'], ['2,500+', 'OPERATORS'], ['160+', 'COUNTRIES']].map(([n, l]) => (
             <View key={l} style={{ alignItems: 'center', flex: 1 }}>
@@ -374,7 +395,10 @@ function TravelShopPreview({ onContinue, onBack }: { onContinue: () => void; onB
   return (
     <View style={{ flex: 1, backgroundColor: C.dark }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={s.brandWrap}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>C-CUBE COMPANION</Text></View>
+        <View style={s.brandWrap}>
+          <View style={s.brandDot} />
+          <View><Text style={[s.brand, { color: '#fff' }]}>MY TRIP DOCENT</Text><Text style={[s.brandSub, { color: '#C9C5C1' }]}>C-CUBE COMPANION</Text></View>
+        </View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 10, flexGrow: 1, justifyContent: 'flex-start' }}>
         <Text style={[s.brandSub, { color: '#FF9C86' }]}>SUPPLIER SITE · IN-APP</Text>
@@ -403,6 +427,144 @@ function TravelShopPreview({ onContinue, onBack }: { onContinue: () => void; onB
   );
 }
 
+// ---------- 내 예약 ----------
+function MyBookingsScreen({ bookings, onBack }: { bookings: Trip['bookings']; onBack: () => void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: C.dark }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={s.brandWrap}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>내 예약</Text></View>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
+        {bookings.length === 0 && <Text style={{ color: '#C9C5C1' }}>예약 요청 내역이 없어요.</Text>}
+        {bookings.map((b, i) => (
+          <View key={i} style={{ borderWidth: 1, borderColor: '#8A8581', padding: 14, gap: 4 }}>
+            <Text style={{ color: '#fff', fontWeight: '800' }}>{b.site} · {won(b.total)}</Text>
+            <Text style={{ color: '#8A8581', fontSize: 12 }}>{b.at} · {b.lines.length}개 항목</Text>
+            {b.lines.map((l, j) => <Text key={j} style={{ color: '#C9C5C1', fontSize: 12 }}>· {l.name} ({won(l.amount)})</Text>)}
+          </View>
+        ))}
+        <Pressable onPress={onBack} style={{ paddingVertical: 10, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>← 처음으로 돌아가기</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+// ---------- 내 플랜 — 결제 화면에서 "저장"한 일정을 최대 3개까지 모아 본다 ----------
+const planSummaryLine = (pl: SavedPlan) => {
+  const p = pl.trip.profile;
+  return `${pl.trip.destination || '목적지 미정'} · ${p.depDate} → ${p.retDate} (${totalNights(p)}박) · ${p.travelers}명`;
+};
+
+function MyPlansScreen({ plans, onBack, onResume, onDelete, onArchive, onUnarchive, onCompare }: {
+  plans: SavedPlan[]; onBack: () => void; onResume: (pl: SavedPlan) => void;
+  onDelete: (id: string) => void; onArchive: (id: string) => void; onUnarchive: (id: string) => void; onCompare: () => void;
+}) {
+  const active = plans.filter(pl => !pl.archived);
+  const archived = plans.filter(pl => pl.archived);
+  // RN Web은 Alert.alert의 취소/확인 버튼을 지원하지 않으므로, 한 번 더 눌러 확인하는 인라인 방식을 쓴다
+  const [deleteArmed, setDeleteArmed] = useState<string | null>(null);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.dark }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={s.brandWrap}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>내 플랜</Text></View>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
+        {active.length === 0 && <Text style={{ color: '#C9C5C1' }}>저장된 플랜이 없어요.</Text>}
+        {active.length >= 2 && (
+          <Pressable onPress={onCompare} style={{ borderWidth: 2, borderColor: '#fff', paddingVertical: 12, alignItems: 'center' }}>
+            <Text style={{ color: '#fff', fontWeight: '800' }}>플랜 비교하기</Text>
+          </Pressable>
+        )}
+        {active.map(pl => (
+          <View key={pl.id} style={{ borderWidth: 1, borderColor: '#8A8581', padding: 14, gap: 6 }}>
+            <Text style={{ color: '#fff', fontWeight: '800' }}>{pl.label} · {won(pl.total)}</Text>
+            <Text style={{ color: '#C9C5C1', fontSize: 12 }}>{planSummaryLine(pl)}</Text>
+            <Text style={{ color: '#8A8581', fontSize: 11 }}>저장: {pl.savedAt}</Text>
+            <View style={[s.row, { flexWrap: 'nowrap', marginTop: 4 }]}>
+              <Pressable onPress={() => onResume(pl)} style={{ flex: 1, backgroundColor: C.accent, paddingVertical: 8, alignItems: 'center' }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>예약 진행</Text>
+              </Pressable>
+              <Pressable onPress={() => onArchive(pl.id)} style={{ flex: 1, borderWidth: 1, borderColor: '#8A8581', paddingVertical: 8, alignItems: 'center' }}>
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>플랜 보관</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => (deleteArmed === pl.id ? onDelete(pl.id) : setDeleteArmed(pl.id))}
+                style={{ flex: 1, borderWidth: 1, borderColor: deleteArmed === pl.id ? '#E2483C' : '#8A8581', paddingVertical: 8, alignItems: 'center' }}
+              >
+                <Text style={{ color: deleteArmed === pl.id ? '#E2483C' : '#fff', fontWeight: '700', fontSize: 12 }}>
+                  {deleteArmed === pl.id ? '한 번 더 눌러 삭제' : '플랜 삭제'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ))}
+        {archived.length > 0 && (
+          <>
+            <Text style={{ color: '#8A8581', fontSize: 11, letterSpacing: 1, marginTop: 10 }}>보관함</Text>
+            {archived.map(pl => (
+              <View key={pl.id} style={{ borderWidth: 1, borderColor: '#4A4540', padding: 14, gap: 6 }}>
+                <Text style={{ color: '#C9C5C1', fontWeight: '800' }}>{pl.label} · {won(pl.total)}</Text>
+                <Text style={{ color: '#8A8581', fontSize: 12 }}>{planSummaryLine(pl)}</Text>
+                <Pressable onPress={() => onUnarchive(pl.id)} style={{ borderWidth: 1, borderColor: '#8A8581', paddingVertical: 8, alignItems: 'center' }}>
+                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>복원</Text>
+                </Pressable>
+              </View>
+            ))}
+          </>
+        )}
+        <Pressable onPress={onBack} style={{ paddingVertical: 10, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>← 처음으로 돌아가기</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+// ---------- 플랜 비교하기 — 저장한 플랜 2~3개를 한 페이지에서 비교하고 PDF로 저장한다 ----------
+function ComparePlansScreen({ plans, onBack }: { plans: SavedPlan[]; onBack: () => void }) {
+  const rows: [string, (pl: SavedPlan) => string][] = [
+    ['목적지', pl => pl.trip.destination || '-'],
+    ['일정', pl => `${pl.trip.profile.depDate} → ${pl.trip.profile.retDate} (${totalNights(pl.trip.profile)}박)`],
+    ['인원', pl => `${pl.trip.profile.travelers}명`],
+    ['여행 스타일', pl => pl.trip.profile.styles.join(', ') || '-'],
+    ['선택 항목', pl => `${pl.trip.selected.length}개`],
+    ['예상 총액', pl => won(pl.total)],
+  ];
+  // 웹에서는 브라우저 인쇄 대화상자의 "PDF로 저장"을 그대로 쓴다 — 별도 PDF 라이브러리 없이 Expo Go 호환을 유지한다
+  const savePdf = () => {
+    if (Platform.OS === 'web') (globalThis as { print?: () => void }).print?.();
+    else Alert.alert('PDF로 저장', 'PDF 저장은 웹 버전에서 지원돼요. 휴대폰 브라우저로 이 화면을 열어 저장해주세요.');
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: C.dark }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={s.brandWrap}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>플랜 비교하기</Text></View>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
+        {plans.map(pl => (
+          <View key={pl.id} style={{ borderWidth: 2, borderColor: '#fff', padding: 14, gap: 6 }}>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{pl.label}</Text>
+            {rows.map(([k, f]) => (
+              <View key={k} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
+                <Text style={{ color: '#8A8581', fontSize: 12 }}>{k}</Text>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{f(pl)}</Text>
+              </View>
+            ))}
+          </View>
+        ))}
+        <Pressable onPress={savePdf} style={{ borderWidth: 2, borderColor: '#fff', paddingVertical: 12, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '800' }}>PDF로 저장</Text>
+        </Pressable>
+        <Pressable onPress={onBack} style={{ paddingVertical: 10, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>← 돌아가기</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -415,27 +577,92 @@ function Main() {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<TabKey>('home');
   const [trip, setTripState] = useState<Trip>(emptyTrip());
+  const [plans, setPlans] = useState<SavedPlan[]>([]);
   const [ready, setReady] = useState(false);
-  useEffect(() => { AsyncStorage.getItem(KEY).then(v => { if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); } setReady(true); }); }, []);
+  useEffect(() => {
+    Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(PLANS_KEY)]).then(([v, pv]) => {
+      if (v) { const b = emptyTrip(); const o = JSON.parse(v); setTripState({ ...b, ...o, profile: { ...b.profile, ...(o.profile ?? {}) } }); }
+      if (pv) setPlans(JSON.parse(pv));
+      setReady(true);
+    });
+  }, []);
   const setTrip = (t: Trip) => { setTripState(t); AsyncStorage.setItem(KEY, JSON.stringify(t)); };
-  const [landing, setLanding] = useState<'hero' | 'browse' | false>('hero');
+  useEffect(() => { if (ready) AsyncStorage.setItem(PLANS_KEY, JSON.stringify(plans)); }, [plans, ready]);
+  const [landing, setLanding] = useState<'hero' | 'browse' | 'mybookings' | 'myplans' | 'compare' | false>('hero');
+  const [autoPay, setAutoPay] = useState(false);
   // 고정 하단 탭바 높이만큼 스크롤 여백을 둬서, 끝까지 내렸을 때 마지막 버튼이 탭바에 가리지 않게 한다
   const [tabBarH, setTabBarH] = useState(80);
   if (!ready) return null;
+
+  // 결제 화면의 "저장"에서 호출 — 플랜1/2/3 중 빈 자리에 새로 저장하거나, 가득 찼으면 고른 자리를 덮어쓴다
+  const savePlan = (total: number, overwriteId?: string) => {
+    if (overwriteId) {
+      setPlans(plans.map(pl => (pl.id === overwriteId ? { ...pl, trip, total, savedAt: new Date().toLocaleString('ko-KR') } : pl)));
+      return;
+    }
+    const used = new Set(plans.filter(pl => !pl.archived).map(pl => pl.label));
+    const label = ['플랜1', '플랜2', '플랜3'].find(l => !used.has(l)) ?? '플랜1';
+    setPlans([...plans, { id: String(Date.now()), label, trip, total, savedAt: new Date().toLocaleString('ko-KR') }]);
+  };
+  const deletePlan = (id: string) => setPlans(plans.filter(pl => pl.id !== id));
+  const archivePlan = (id: string) => setPlans(plans.map(pl => (pl.id === id ? { ...pl, archived: true } : pl)));
+  const unarchivePlan = (id: string) => setPlans(plans.map(pl => (pl.id === id ? { ...pl, archived: false } : pl)));
+  // "예약 진행" — 저장한 플랜을 현재 여행으로 불러와 곧바로 통합 결제 화면을 연다
+  const resumeBooking = (pl: SavedPlan) => { setTrip({ ...pl.trip, step: STEP.REVIEW }); setAutoPay(true); setTab('plan'); setLanding(false); };
+
   // "내 여행 만들기"는 참고 화면 구성처럼 홈이 아니라 바로 여행 인터뷰로 들어간다
   // "둘러보기"는 먼저 공급사 사이트 미리보기(01a)를 보여주고, 거기서 "내 취향으로 추천받기"를 눌러야
   // 인터뷰를 건너뛰고 기본 프로필(emptyTrip)로 바로 추천·예약 화면에 들어간다
   const startBrowse = () => { setTrip({ ...trip, step: STEP.RECOMMEND }); setTab('plan'); setLanding(false); };
   if (landing === 'hero') {
-    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}><StatusBar style="dark" /><Landing onStart={() => { setTab('plan'); setLanding(false); }} onBrowse={() => setLanding('browse')} onSos={() => { setTab('sos'); setLanding(false); }} /></View>;
+    return (
+      <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <StatusBar style="dark" />
+        <Landing
+          onStart={() => { setTrip(emptyTrip()); setTab('plan'); setLanding(false); }}
+          onBrowse={() => setLanding('browse')}
+          onSos={() => { setTab('sos'); setLanding(false); }}
+          onMyBookings={() => setLanding('mybookings')}
+          onMyPlans={() => setLanding('myplans')}
+          bookingCount={trip.bookings.length}
+          planCount={plans.filter(pl => !pl.archived).length}
+        />
+      </View>
+    );
   }
   if (landing === 'browse') {
     return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}><StatusBar style="dark" /><TravelShopPreview onContinue={startBrowse} onBack={() => setLanding('hero')} /></View>;
+  }
+  if (landing === 'mybookings') {
+    return <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}><StatusBar style="dark" /><MyBookingsScreen bookings={trip.bookings} onBack={() => setLanding('hero')} /></View>;
+  }
+  if (landing === 'myplans') {
+    return (
+      <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <StatusBar style="dark" />
+        <MyPlansScreen
+          plans={plans} onBack={() => setLanding('hero')} onResume={resumeBooking}
+          onDelete={deletePlan} onArchive={archivePlan} onUnarchive={unarchivePlan}
+          onCompare={() => setLanding('compare')}
+        />
+      </View>
+    );
+  }
+  if (landing === 'compare') {
+    return (
+      <View style={[s.safe, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <StatusBar style="dark" />
+        <ComparePlansScreen plans={plans.filter(pl => !pl.archived)} onBack={() => setLanding('myplans')} />
+      </View>
+    );
   }
   return (
     <View style={[s.safe, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <View style={s.top}>
+        <Pressable style={{ paddingHorizontal: 10, justifyContent: 'center' }} onPress={() => setLanding('hero')} accessibilityRole="button" accessibilityLabel="홈">
+          <Text style={{ fontWeight: '800', fontSize: 13, color: C.ink }}>🏠 홈</Text>
+        </Pressable>
         <Pressable style={s.brandWrap} onPress={() => setLanding('hero')}>
           <View style={s.brandDot} />
           <View><Text style={s.brand}>MY TRIP DOCENT</Text><Text style={s.brandSub}>C-CUBE COMPANION</Text></View>
@@ -444,7 +671,13 @@ function Main() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: tabBarH + 24 }} keyboardShouldPersistTaps="handled">
         {tab === 'home' && <Home trip={trip} go={setTab} />}
-        {tab === 'plan' && <PlanScreen trip={trip} setTrip={setTrip} />}
+        {tab === 'plan' && (
+          <PlanScreen
+            trip={trip} setTrip={setTrip} plans={plans} onSavePlan={savePlan}
+            autoPay={autoPay} onAutoPayHandled={() => setAutoPay(false)}
+            onReviewAgain={() => setLanding('hero')}
+          />
+        )}
         {tab === 'local' && <Local />}
         {tab === 'ai' && <Translate />}
         {tab === 'prep' && <Prep trip={trip} setTrip={setTrip} />}

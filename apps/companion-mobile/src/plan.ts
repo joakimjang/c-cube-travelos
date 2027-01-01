@@ -13,7 +13,9 @@ export type Half = 'AM' | 'PM';
 export type Profile = {
   travelers: number; companion: Companion; rooms: number;
   depDate: string; depHalf: Half; retDate: string; retHalf: Half;
-  outFrom: string; outTo: string; retFrom: string; retTo: string;
+  // 출발지에서 목적지를 순서대로 돌아 다시 출발지로 오는 여정 — destinations가 여러 곳이면
+  // 마지막 한 곳이 최종 도착지, 그 앞은 전부 경유지가 된다 (buildLegs 참고)
+  origin: string; destinations: string[];
   styles: string[]; diet: string[]; mobility: string[]; notes: string;
 };
 export type Booking = { at: string; site: string; total: number; lines: { name: string; amount: number }[] };
@@ -22,6 +24,7 @@ export type Trip = {
   itineraryId: string | null; selected: string[]; bookings: Booking[];
   checked: number[]; contacts: { name: string; phone: string }[];
 };
+export type SavedPlan = { id: string; label: string; trip: Trip; total: number; savedAt: string; archived?: boolean };
 
 export const fmtDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -31,14 +34,23 @@ export const nightsBetween = (a: string, b: string) =>
   Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / 86400000);
 
 export const emptyTrip = (): Trip => ({
-  destination: '튀르키예', step: 0, itineraryId: null, selected: [], bookings: [], checked: [], contacts: [],
+  destination: '이스탄불', step: 0, itineraryId: null, selected: [], bookings: [], checked: [], contacts: [],
   profile: {
     travelers: 2, companion: 'couple', rooms: 1,
     depDate: addDays(30), depHalf: 'AM', retDate: addDays(38), retHalf: 'PM',
-    outFrom: '인천', outTo: '이스탄불', retFrom: '이스탄불', retTo: '인천',
+    origin: '인천', destinations: ['이스탄불'],
     styles: [], diet: [], mobility: [], notes: '',
   },
 });
+
+// 출발지 → 목적지(들) → 출발지 순으로 항공편 구간을 만든다. 목적지가 여러 곳이면
+// 앞쪽은 전부 경유지, 마지막 한 곳만 최종 도착지가 된다.
+export function buildLegs(p: Profile): { from: string; to: string }[] {
+  const chain = [p.origin, ...p.destinations.filter(d => d.trim()), p.origin];
+  const legs: { from: string; to: string }[] = [];
+  for (let i = 0; i < chain.length - 1; i++) legs.push({ from: chain[i], to: chain[i + 1] });
+  return legs;
+}
 
 // ---------- 카탈로그 (시연용 샘플 · 실제 서비스에서는 선택한 사이트 API로 대체) ----------
 export type Kind = 'flight' | 'transit' | 'hotel' | 'tour' | 'ticket';
@@ -134,10 +146,11 @@ const halfL = (h: Half) => (h === 'AM' ? '오전' : '오후');
 
 export function flightItems(p: Profile): Item[] {
   const when = `가는 편 ${p.depDate} ${halfL(p.depHalf)} · 오는 편 ${p.retDate} ${halfL(p.retHalf)}`;
+  const route = buildLegs(p).map(l => `${l.from}→${l.to}`).join(' / ');
   return [
-    it('f-direct', 'flight', undefined, '✈️', `직항 왕복 · ${p.outFrom}→${p.outTo} / ${p.retFrom}→${p.retTo}`,
+    it('f-direct', 'flight', undefined, '✈️', `직항 왕복 · ${route}`,
       `${when} · 수하물 23kg×2`, 1280000, 'person', [], undefined, ['아이 동반', '노년 부모 동반', '애완견 동반', '휠체어 이용', '시각장애인 동반', '청력 불편', '눈이 어두움', '오래 걷기 불편']),
-    it('f-via', 'flight', undefined, '🛫', `경유 1회 왕복 · ${p.outFrom}→${p.outTo} / ${p.retFrom}→${p.retTo}`,
+    it('f-via', 'flight', undefined, '🛫', `경유 1회 왕복 · ${route}`,
       `${when} · 수하물 20kg`, 890000, 'person', [], ['아이 동반', '노년 부모 동반', '애완견 동반', '휠체어 이용', '시각장애인 동반', '오래 걷기 불편']),
   ];
 }

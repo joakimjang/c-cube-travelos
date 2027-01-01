@@ -4,16 +4,17 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { won } from './data';
 import {
-  CATALOG, COMPANIONS, DIET, ITINERARIES, MOBILITY, Profile, Rec, STYLES, Trip,
-  defaultSelection, evalItem, fmtDate, flightItems, nightsByCity, parseDate, rankItineraries, totalNights,
+  CATALOG, COMPANIONS, DIET, ITINERARIES, MOBILITY, Profile, Rec, SavedPlan, STYLES, Trip,
+  buildLegs, defaultSelection, evalItem, fmtDate, flightItems, nightsByCity, parseDate, rankItineraries, totalNights,
 } from './plan';
 import { Bar, Btn, C, Card, Chip, Eyebrow, H, ListRow, Stepper, s } from './ui';
 
 // 한 화면에 한 가지 결정만 — 단계를 잘게 나눠 각 화면이 하나의 질문에 집중하게 한다
+// 목적지(DEST)와 날짜는 한 화면("여행 일정 · 가고 싶은 곳")으로 합쳐져 있다
 export const STEP = {
-  DEST: 0, TRAVELERS: 1, DATES: 2, FLIGHTS: 3, STYLE: 4, DNA: 5, CONSIDER: 6, RECOMMEND: 7, REVIEW: 8,
+  DEST: 0, TRAVELERS: 1, FLIGHTS: 2, STYLE: 3, DNA: 4, CONSIDER: 5, RECOMMEND: 6, REVIEW: 7,
 } as const;
-const STEP_LABELS = ['목적지', '인원·동반자', '날짜', '항공편', '여행 스타일', 'TRAVELLER DNA', '특별 고려', '추천', '최종 확인'];
+const STEP_LABELS = ['여행 일정·목적지', '인원·동반자', '항공편', '여행 스타일', 'TRAVELLER DNA', '특별 고려', '추천', '최종 확인'];
 const LAST_STEP = STEP_LABELS.length - 1;
 
 // 특정 여행사 하나를 고르는 대신, 여러 제휴 여행사 상품을 모아 하나의 일정으로 구성한다는 것을 알려준다
@@ -125,9 +126,10 @@ function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: st
     }
   });
   day++;
+  const lastLeg = buildLegs(p).at(-1)!;
   rows.push({
     day, date: addDaysStr(p.depDate, day - 1),
-    title: `${p.retFrom} → ${p.retTo}`,
+    title: `${lastLeg.from} → ${lastLeg.to}`,
     count: 1, bookings: flights,
   });
   return rows;
@@ -164,52 +166,52 @@ const addDaysStr = (base: Date | string, n: number) => {
   return fmtDate(d);
 };
 
-// Q1/5 참고 화면처럼 목적지를 여러 곳 적을 수 있는 목록으로 입력받는다 (trip.destination엔 그대로 "·"로 합쳐 저장)
-function DestinationStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
-  const rows = trip.destination ? trip.destination.split('·').map(x => x.trim()) : [''];
-  if (rows.length === 0) rows.push('');
-  const commit = (next: string[]) =>
-    setTrip({ ...trip, destination: next.map(x => x.trim()).filter(Boolean).join(' · '), itineraryId: null, selected: [] });
-  const setRow = (i: number, v: string) => { const next = [...rows]; next[i] = v; commit(next); };
-  return (
-    <Card>
-      <Text style={s.label}>어디로 여행하고 싶으세요?</Text>
-      <Text style={s.mute}>가고 싶은 도시나 지역을 적어주세요. 한 곳만 적어도 괜찮아요.</Text>
-      {rows.map((v, i) => (
-        <View key={i} style={[s.row, { marginTop: 8 }]}>
-          <Text style={[s.label, { marginTop: 0 }]}>{String(i + 1).padStart(2, '0')}</Text>
-          <TextInput style={[s.input, { flex: 1 }]} value={v} placeholder={`지역 ${i + 1} (선택)`} onChangeText={t => setRow(i, t)} />
-        </View>
-      ))}
-      {rows.length < 5 && (
-        <Pressable onPress={() => commit([...rows, ''])} style={[s.row, { justifyContent: 'space-between', marginTop: 8 }]}>
-          <Text style={[s.title, { color: C.soft }]}>+ 더 입력하기</Text>
-          <Text style={s.label}>ADD FIELD</Text>
-        </Pressable>
-      )}
-      <Text style={s.mute}>비워두어도 괜찮아요. 아직 정하지 못했다면 모두 비운 채로 다음을 누르세요.</Text>
-    </Card>
-  );
-}
-
-// 가는 날·오는 날을 바로 입력받는 단순한 화면 — 프리셋/박수 선택 없이 날짜 두 개만 고르면 된다
-function DatesStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
+// 1단계: 여행 일정(가는 날·오는 날)을 위에, 가고 싶은 곳(출발지 + 목적지 체인)을 아래에 받는다.
+// 목적지를 여러 곳 적으면 마지막 한 곳이 최종 도착지, 그 앞은 전부 경유지가 되어
+// 출발지 → 경유지 → 도착지 → 출발지 순으로 항공편이 정해진다 (plan.ts의 buildLegs 참고)
+function TripBasicsStep({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
   const p = trip.profile;
   const nights = totalNights(p);
   const setP = (patch: Partial<Profile>) => setTrip({ ...trip, profile: { ...p, ...patch }, itineraryId: null, selected: [] });
+
+  const rows = p.destinations.length ? p.destinations : [''];
+  const commitDest = (next: string[]) => {
+    const cleaned = next.map(x => x.trim());
+    setTrip({ ...trip, destination: cleaned.filter(Boolean).join(' · '), profile: { ...p, destinations: cleaned }, itineraryId: null, selected: [] });
+  };
+  const setRow = (i: number, v: string) => { const next = [...rows]; next[i] = v; commitDest(next); };
+
   return (
     <>
       <Card>
-        <Text style={s.label}>가는 날</Text>
+        <Text style={s.label}>여행 일정</Text>
+        <Text style={s.mute}>가는 날과 오는 날을 정해주세요.</Text>
+        <Text style={[s.title, { marginTop: 8 }]}>가는 날</Text>
         <DateField value={p.depDate} onChange={v => setP({ depDate: v, retDate: nightsBetweenSafe(v, p.retDate) })} />
+        <Text style={[s.title, { marginTop: 8 }]}>오는 날</Text>
+        <DateField value={p.retDate} min={p.depDate} onChange={v => setP({ retDate: v })} />
+        <Text style={nights >= 1 ? s.sub : s.warn}>
+          {nights >= 1 ? `${nights}박 ${nights + 1}일 · ${p.depDate} → ${p.retDate}` : '오는 날은 가는 날보다 뒤여야 해요'}
+        </Text>
       </Card>
       <Card>
-        <Text style={s.label}>오는 날</Text>
-        <DateField value={p.retDate} min={p.depDate} onChange={v => setP({ retDate: v })} />
+        <Text style={s.label}>가고 싶은 곳</Text>
+        <Text style={s.mute}>출발지와, 가고 싶은 곳을 순서대로 적어주세요. 마지막 한 곳이 최종 도착지가 되고 그 앞은 경유지가 돼요. 비워두어도 괜찮아요.</Text>
+        <Text style={[s.title, { marginTop: 8 }]}>출발지</Text>
+        <TextInput style={s.input} value={p.origin} placeholder="예: 인천" onChangeText={v => setP({ origin: v })} />
+        {rows.map((v, i) => (
+          <View key={i} style={[s.row, { marginTop: 8 }]}>
+            <Text style={[s.label, { marginTop: 0 }]}>{rows.length > 1 && i < rows.length - 1 ? '경유' : '도착'}</Text>
+            <TextInput style={[s.input, { flex: 1 }]} value={v} placeholder={`목적지 ${i + 1} (선택)`} onChangeText={t => setRow(i, t)} />
+          </View>
+        ))}
+        {rows.length < 5 && (
+          <Pressable onPress={() => commitDest([...rows, ''])} style={[s.row, { justifyContent: 'space-between', marginTop: 8 }]}>
+            <Text style={[s.title, { color: C.soft }]}>+ 더 입력하기</Text>
+            <Text style={s.label}>ADD FIELD</Text>
+          </Pressable>
+        )}
       </Card>
-      <Text style={nights >= 1 ? s.sub : s.warn}>
-        {nights >= 1 ? `${nights}박 ${nights + 1}일 · ${p.depDate} → ${p.retDate}` : '오는 날은 가는 날보다 뒤여야 해요'}
-      </Text>
     </>
   );
 }
@@ -227,7 +229,15 @@ const ItemRow = ({ r, on, onPress, hint }: { r: Rec; on: boolean; onPress: () =>
   </Pressable>
 );
 
-export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
+type PlanBookingProps = {
+  plans: SavedPlan[];
+  onSavePlan: (total: number, overwriteId?: string) => void;
+  autoPay: boolean;
+  onAutoPayHandled: () => void;
+  onReviewAgain: () => void;
+};
+
+export function PlanScreen({ trip, setTrip, ...booking }: { trip: Trip; setTrip: (t: Trip) => void } & PlanBookingProps) {
   const p = trip.profile;
   const step = trip.step;
   const setStep = (n: number) => setTrip({ ...trip, step: n });
@@ -236,10 +246,9 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
     setTrip({ ...trip, profile: { ...p, ...patch }, itineraryId: null, selected: [] });
   const nights = totalNights(p);
 
-  // 목적지는 "비워두어도 괜찮아요" 안내대로 비워도 다음으로 넘어갈 수 있어야 한다
+  // 목적지는 "비워두어도 괜찮아요" 안내대로 비워도 다음으로 넘어갈 수 있어야 한다 (항공편은 자동으로 정해지므로 별도 검증이 없다)
   const canNext =
-    step === STEP.DATES ? nights >= 1
-      : step === STEP.FLIGHTS ? [p.outFrom, p.outTo, p.retFrom, p.retTo].every(x => x.trim())
+    step === STEP.DEST ? nights >= 1
       : step === STEP.STYLE ? p.styles.length > 0
       : step === STEP.RECOMMEND ? trip.itineraryId != null
       : true;
@@ -250,7 +259,7 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
       <H>여행 일정 만들기</H>
       <View style={s.progress}>{STEP_LABELS.map((t, i) => <View key={t} style={[s.seg, i <= step && { backgroundColor: C.accent }]} />)}</View>
 
-      {step === STEP.DEST && <DestinationStep trip={trip} setTrip={setTrip} />}
+      {step === STEP.DEST && <TripBasicsStep trip={trip} setTrip={setTrip} />}
 
       {step === STEP.TRAVELERS && (
         <Card>
@@ -263,22 +272,16 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
         </Card>
       )}
 
-      {step === STEP.DATES && <DatesStep trip={trip} setTrip={setTrip} />}
-
       {step === STEP.FLIGHTS && (
         <Card>
-          <Text style={s.title}>가는 편</Text>
-          <View style={[s.row, { flexWrap: 'nowrap' }]}>
-            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="출발지" value={p.outFrom} onChangeText={v => setP({ outFrom: v })} />
-            <Text>→</Text>
-            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="행선지" value={p.outTo} onChangeText={v => setP({ outTo: v })} />
-          </View>
-          <Text style={s.title}>오는 편</Text>
-          <View style={[s.row, { flexWrap: 'nowrap' }]}>
-            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="출발지" value={p.retFrom} onChangeText={v => setP({ retFrom: v })} />
-            <Text>→</Text>
-            <TextInput style={[s.input, { flex: 1, minWidth: 0 }]} placeholder="도착지" value={p.retTo} onChangeText={v => setP({ retTo: v })} />
-          </View>
+          <Text style={s.label}>항공편 일정</Text>
+          <Text style={s.mute}>앞 화면에서 입력한 출발지·목적지 순서대로 정해져요. 바꾸려면 “이전”을 눌러 다시 입력하세요.</Text>
+          {buildLegs(p).map((leg, i, arr) => (
+            <View key={i} style={[s.row, { flexWrap: 'nowrap', marginTop: 8, alignItems: 'center' }]}>
+              <Text style={s.label}>{i === 0 ? '가는 편' : i === arr.length - 1 ? '오는 편' : `경유 ${i}`}</Text>
+              <Text style={[s.title, { flex: 1 }]}>{leg.from || '(미정)'} → {leg.to || '(미정)'}</Text>
+            </View>
+          ))}
         </Card>
       )}
 
@@ -320,7 +323,7 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
         </>
       )}
 
-      {(step === STEP.RECOMMEND || step === STEP.REVIEW) && <Recommend trip={trip} setTrip={setTrip} />}
+      {(step === STEP.RECOMMEND || step === STEP.REVIEW) && <Recommend trip={trip} setTrip={setTrip} {...booking} />}
 
       <View style={s.row}>
         {step > 0 && <Btn kind="ghost" label={step === STEP.DNA ? '수정하기' : '이전'} onPress={() => setStep(step - 1)} />}
@@ -342,7 +345,7 @@ export function PlanScreen({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) =
 
 // RECOMMEND(항목 고르기)와 REVIEW(최종 확인 · 예약)는 같은 파생 데이터를 쓰므로
 // 한 컴포넌트 안에서 trip.step으로 분기한다 — 훅 순서를 흔들지 않기 위해서다.
-function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }) {
+function Recommend({ trip, setTrip, plans, onSavePlan, autoPay, onAutoPayHandled, onReviewAgain }: { trip: Trip; setTrip: (t: Trip) => void } & PlanBookingProps) {
   const insets = useSafeAreaInsets();
   const p = trip.profile;
   const itin = ITINERARIES.find(x => x.id === trip.itineraryId);
@@ -362,7 +365,8 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
   const [pay, setPay] = useState(false);
   const [method, setMethod] = useState('카드');
   const [agree, setAgree] = useState(false);
-  const [state, setState] = useState<'ready' | 'busy' | 'done'>('ready');
+  const [state, setState] = useState<'ready' | 'busy' | 'done' | 'saved'>('ready');
+  const [pickSlot, setPickSlot] = useState(false);
 
   const toggle = (r: Rec) => {
     let sel = trip.selected;
@@ -393,12 +397,16 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
       setState('done');
     }, 1200);
   };
-  const closePay = () => { setPay(false); setState('ready'); setAgree(false); };
+  // "예약 진행"으로 저장된 플랜을 불러오면 autoPay가 true가 되어 결제창이 바로 열린다 — 닫힐 때 함께 꺼서 다음 방문에 다시 열리지 않게 한다
+  const closePay = () => { setPay(false); setState('ready'); setAgree(false); setPickSlot(false); if (autoPay) onAutoPayHandled(); };
+  const activePlans = plans.filter(pl => !pl.archived);
+  const saveToSlot = (overwriteId?: string) => { onSavePlan(total, overwriteId); setState('saved'); setPickSlot(false); };
+  const onPressSave = () => { if (activePlans.length >= 3) setPickSlot(true); else saveToSlot(); };
 
   const lbl = (x: string[]) => (x.length ? x.join(', ') : '없음');
 
   const paymentModal = (
-    <Modal visible={pay} animationType="slide" transparent statusBarTranslucent onRequestClose={closePay}>
+    <Modal visible={pay || autoPay} animationType="slide" transparent statusBarTranslucent onRequestClose={closePay}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
         <View style={{ backgroundColor: C.bg, borderTopWidth: 3, borderColor: C.accent, maxHeight: '88%', paddingBottom: Math.max(insets.bottom, 12) }}>
           {state === 'done' ? (
@@ -406,6 +414,21 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
               <Text style={s.h}>예약 요청이 접수됐어요 (데모)</Text>
               <Text style={s.body}>제휴 여행사들에 {chosen.length}개 항목 예약 요청을 준비했습니다. 공급처의 확정 통보 전까지는 “확정”이 아니에요. 준비물과 리마인드는 “홈” 탭에서 확인하세요.</Text>
               <Btn label="닫기" onPress={closePay} />
+            </View>
+          ) : state === 'saved' ? (
+            <View style={{ padding: 20, gap: 10 }}>
+              <Text style={s.h}>플랜을 저장했어요</Text>
+              <Text style={s.body}>“홈” 화면의 “내 플랜”에서 저장한 일정을 다시 확인하거나 예약을 진행할 수 있어요.</Text>
+              <Btn label="닫기" onPress={closePay} />
+            </View>
+          ) : pickSlot ? (
+            <View style={{ padding: 20, gap: 10 }}>
+              <Text style={s.h}>어느 플랜에 저장할까요?</Text>
+              <Text style={s.body}>이미 3개를 저장했어요. 덮어쓸 플랜을 골라주세요.</Text>
+              {activePlans.map(pl => (
+                <Btn key={pl.id} kind="ghost" label={`${pl.label} 덮어쓰기 (${pl.trip.destination || '목적지 미정'})`} onPress={() => saveToSlot(pl.id)} />
+              ))}
+              <Btn kind="ghost" label="취소" onPress={() => setPickSlot(false)} />
             </View>
           ) : (
             <ScrollView contentContainerStyle={{ padding: 16 }}>
@@ -424,7 +447,8 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
               </Pressable>
               <Text style={s.mute}>※ 데모 결제입니다. 실제 카드 결제는 제휴 사이트·PG 연동 후 처리됩니다.</Text>
               <Btn label={state === 'busy' ? '결제 중…' : `${won(total)} 결제하기`} disabled={!agree || state === 'busy'} onPress={doPay} />
-              <Btn kind="ghost" label="취소" onPress={closePay} />
+              <Btn kind="ghost" label={`저장${activePlans.length >= 3 ? ' (3개 저장됨)' : ` (플랜${activePlans.length + 1})`}`} disabled={!chosen.length} onPress={onPressSave} />
+              <Btn kind="ghost" label="다시 검토" onPress={() => { closePay(); onReviewAgain(); }} />
             </ScrollView>
           )}
         </View>
@@ -450,7 +474,7 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
           </View>
           <Text style={s.body}>{trip.destination} · {p.travelers}명({COMPANIONS.find(c => c.k === p.companion)?.l}) · 객실 {p.rooms}실</Text>
           <Text style={s.body}>{p.depDate} {p.depHalf === 'AM' ? '오전' : '오후'} 출발 → {p.retDate} {p.retHalf === 'AM' ? '오전' : '오후'} 귀가 ({totalNights(p)}박)</Text>
-          <Text style={s.body}>가는 편 {p.outFrom}→{p.outTo} / 오는 편 {p.retFrom}→{p.retTo}</Text>
+          <Text style={s.body}>{buildLegs(p).map(l => `${l.from}→${l.to}`).join(' / ')}</Text>
           <Text style={s.body}>🧬 여행 DNA: {lbl(p.styles)}</Text>
           <Text style={s.body}>🍽 음식: {lbl(p.diet)}</Text>
           <Text style={s.body}>🩺 배려: {lbl(p.mobility)}{p.notes ? ` · ${p.notes}` : ''}</Text>
