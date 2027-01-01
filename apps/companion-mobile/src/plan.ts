@@ -18,7 +18,7 @@ export type Profile = {
 };
 export type Booking = { at: string; site: string; total: number; lines: { name: string; amount: number }[] };
 export type Trip = {
-  destination: string; profile: Profile; step: number; siteId: string | null;
+  destination: string; profile: Profile; step: number;
   itineraryId: string | null; selected: string[]; bookings: Booking[];
   checked: number[]; contacts: { name: string; phone: string }[];
 };
@@ -31,7 +31,7 @@ export const nightsBetween = (a: string, b: string) =>
   Math.round((parseDate(b).getTime() - parseDate(a).getTime()) / 86400000);
 
 export const emptyTrip = (): Trip => ({
-  destination: '튀르키예', step: 0, siteId: null, itineraryId: null, selected: [], bookings: [], checked: [], contacts: [],
+  destination: '튀르키예', step: 0, itineraryId: null, selected: [], bookings: [], checked: [], contacts: [],
   profile: {
     travelers: 2, companion: 'couple', rooms: 1,
     depDate: addDays(30), depHalf: 'AM', retDate: addDays(38), retHalf: 'PM',

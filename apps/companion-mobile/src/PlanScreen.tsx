@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SITES, won } from './data';
+import { won } from './data';
 import {
   CATALOG, COMPANIONS, DIET, ITINERARIES, MOBILITY, Profile, Rec, STYLES, Trip,
   defaultSelection, evalItem, fmtDate, flightItems, nightsByCity, parseDate, rankItineraries, totalNights,
@@ -15,6 +15,10 @@ export const STEP = {
 } as const;
 const STEP_LABELS = ['목적지', '인원·동반자', '날짜', '항공편', '여행 스타일', 'TRAVELLER DNA', '특별 고려', '추천', '최종 확인'];
 const LAST_STEP = STEP_LABELS.length - 1;
+
+// 특정 여행사 하나를 고르는 대신, 여러 제휴 여행사 상품을 모아 하나의 일정으로 구성한다는 것을 알려준다
+const PARTNER_NOTICE = '이 여정은 여러 제휴 여행사의 상품을 오케스트레이션한 것입니다.';
+const PARTNER_LABEL = '제휴 여행사 통합';
 
 const toggleIn = (arr: string[], v: string) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
 
@@ -352,7 +356,6 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
   const allRecs = [...flights, ...inPlan];
   const chosen = allRecs.filter(r => trip.selected.includes(r.id));
   const total = chosen.reduce((a, r) => a + r.cost, 0);
-  const site = SITES.find(x => x.id === trip.siteId);
   const chosenRank = ranked.find(r => r.itin.id === trip.itineraryId);
   const matchPct = chosenRank ? Math.max(50, Math.min(99, 70 + chosenRank.score * 4)) : null;
 
@@ -385,7 +388,7 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
     setTimeout(() => {
       setTrip({
         ...trip, selected: [], itineraryId: null,
-        bookings: [...trip.bookings, { at: new Date().toLocaleString('ko-KR'), site: site?.name ?? '', total, lines: chosen.map(r => ({ name: r.name, amount: r.cost })) }],
+        bookings: [...trip.bookings, { at: new Date().toLocaleString('ko-KR'), site: PARTNER_LABEL, total, lines: chosen.map(r => ({ name: r.name, amount: r.cost })) }],
       });
       setState('done');
     }, 1200);
@@ -401,12 +404,12 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
           {state === 'done' ? (
             <View style={{ padding: 20, gap: 10 }}>
               <Text style={s.h}>예약 요청이 접수됐어요 (데모)</Text>
-              <Text style={s.body}>{site?.name}에 {chosen.length}개 항목 예약 요청을 준비했습니다. 공급처의 확정 통보 전까지는 “확정”이 아니에요. 준비물과 리마인드는 “홈” 탭에서 확인하세요.</Text>
+              <Text style={s.body}>제휴 여행사들에 {chosen.length}개 항목 예약 요청을 준비했습니다. 공급처의 확정 통보 전까지는 “확정”이 아니에요. 준비물과 리마인드는 “홈” 탭에서 확인하세요.</Text>
               <Btn label="닫기" onPress={closePay} />
             </View>
           ) : (
             <ScrollView contentContainerStyle={{ padding: 16 }}>
-              <Text style={s.h}>통합 결제 · {site?.name}</Text>
+              <Text style={s.h}>통합 결제</Text>
               {chosen.map(r => (
                 <View key={r.id} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
                   <Text style={[s.body, { flex: 1 }]}>{r.icon} {r.name}</Text>
@@ -471,8 +474,7 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
           <Text style={s.eyebrow}>ESTIMATED TOTAL</Text>
           <Text style={s.title}>선택 {chosen.length}개 · 예상 합계 {won(total)} / {p.travelers}인 기준</Text>
           <Text style={s.mute}>포함: 선택한 항공·호텔·투어·입장권 (객실 {p.rooms}실). 불포함: 식사, 여행자 보험, 개인 경비, 수수료·환율 변동분. 최종 금액은 공급 사이트 확인 후 확정됩니다.</Text>
-          <Btn label="선택 항목 한 번에 예약 요청" disabled={!chosen.length || !site} onPress={() => setPay(true)} />
-          {!site && <Text style={s.warn}>이전 화면에서 여행 사이트를 먼저 선택해 주세요.</Text>}
+          <Btn label="선택 항목 한 번에 예약 요청" disabled={!chosen.length} onPress={() => setPay(true)} />
         </Card>
 
         {paymentModal}
@@ -482,10 +484,6 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
 
   return (
     <>
-      <H>여행 사이트 선택</H>
-      <View style={s.row}>{SITES.map(x => <Chip key={x.id} label={x.name} on={trip.siteId === x.id} onPress={() => setTrip({ ...trip, siteId: x.id })} />)}</View>
-      {site && <Text style={s.mute}>{site.desc}</Text>}
-
       <H>a. 왕복 교통편</H>
       {flights.map(r => <ItemRow key={r.id} r={r} on={trip.selected.includes(r.id)} hint={hint(r)} onPress={() => toggle(r)} />)}
 
@@ -540,6 +538,8 @@ function Recommend({ trip, setTrip }: { trip: Trip; setTrip: (t: Trip) => void }
         </>
       )}
       {!itin && <Text style={s.mute}>일정을 선택하면 호텔·현지 투어·입장권이 이어서 안내되고, 다음 화면에서 최종 확인·예약을 할 수 있어요.</Text>}
+
+      <Text style={[s.mute, { marginTop: 12 }]}>{PARTNER_NOTICE}</Text>
 
       {paymentModal}
     </>
