@@ -10,7 +10,7 @@ import * as Speech from 'expo-speech';
 import { CHECKLIST, EMBASSY, PHRASES, SITES, SPOTS, Spot, won } from './src/data';
 import { COMPANIONS, SavedPlan, Trip, emptyTrip, totalNights } from './src/plan';
 import { Btn, C, Card, H, s } from './src/ui';
-import { PlanScreen, STEP } from './src/PlanScreen';
+import { PlanScreen, STEP, koDate, resolveTripDetails } from './src/PlanScreen';
 import { LANGUAGES, Lang, t } from './src/i18n';
 
 const KEY = 'mytripdocent.trip.v1';
@@ -552,14 +552,18 @@ function MyPlansScreen({ plans, onBack, onResume, onDelete, onArchive, onUnarchi
   );
 }
 
+const KIND_LABEL: Record<string, string> = { flight: '항공', transit: '현지 이동', hotel: '호텔', tour: '투어·액티비티', ticket: '입장권' };
+const KIND_ORDER = ['flight', 'transit', 'hotel', 'tour', 'ticket'];
+
 // ---------- 플랜 비교하기 — 저장한 플랜 2~3개를 한 페이지에서 비교하고 PDF로 저장한다 ----------
+// 금액·일정·스타일만으로는 실제 비교가 안 되므로, 일자별(DAY BY DAY) 일정과 선택한 항목 전체를
+// Recommend·Review 화면과 같은 로직(resolveTripDetails)으로 다시 계산해 그대로 담는다.
 function ComparePlansScreen({ plans, onBack }: { plans: SavedPlan[]; onBack: () => void }) {
   const rows: [string, (pl: SavedPlan) => string][] = [
     ['목적지', pl => pl.trip.destination || '-'],
     ['일정', pl => `${pl.trip.profile.depDate} → ${pl.trip.profile.retDate} (${totalNights(pl.trip.profile)}박)`],
     ['인원', pl => `${pl.trip.profile.travelers}명`],
     ['여행 스타일', pl => pl.trip.profile.styles.join(', ') || '-'],
-    ['선택 항목', pl => `${pl.trip.selected.length}개`],
     ['예상 총액', pl => won(pl.total)],
   ];
   // 웹에서는 브라우저 인쇄 대화상자의 "PDF로 저장"을 그대로 쓴다 — 별도 PDF 라이브러리 없이 Expo Go 호환을 유지한다
@@ -573,17 +577,48 @@ function ComparePlansScreen({ plans, onBack }: { plans: SavedPlan[]; onBack: () 
         <View style={s.brandWrap}><View style={s.brandDot} /><Text style={[s.brand, { color: '#fff' }]}>플랜 비교하기</Text></View>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 10 }}>
-        {plans.map(pl => (
-          <View key={pl.id} style={{ borderWidth: 2, borderColor: '#fff', padding: 14, gap: 6 }}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{pl.label}</Text>
-            {rows.map(([k, f]) => (
-              <View key={k} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
-                <Text style={{ color: '#8A8581', fontSize: 12 }}>{k}</Text>
-                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{f(pl)}</Text>
-              </View>
-            ))}
-          </View>
-        ))}
+        {plans.map(pl => {
+          const { itin, chosen, dayRows } = resolveTripDetails(pl.trip);
+          return (
+            <View key={pl.id} style={{ borderWidth: 2, borderColor: '#fff', padding: 14, gap: 6 }}>
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{pl.label}{itin ? ` · ${itin.title}` : ''}</Text>
+              {rows.map(([k, f]) => (
+                <View key={k} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
+                  <Text style={{ color: '#8A8581', fontSize: 12 }}>{k}</Text>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{f(pl)}</Text>
+                </View>
+              ))}
+
+              {dayRows.length > 0 && (
+                <View style={{ marginTop: 8, gap: 2 }}>
+                  <Text style={{ color: '#8A8581', fontSize: 11, letterSpacing: 1 }}>DAY BY DAY</Text>
+                  {dayRows.map(row => (
+                    <Text key={row.day} style={{ color: '#C9C5C1', fontSize: 12 }}>
+                      DAY {row.day} · {koDate(row.date)} · {row.title}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {chosen.length > 0 && (
+                <View style={{ marginTop: 8, gap: 2 }}>
+                  <Text style={{ color: '#8A8581', fontSize: 11, letterSpacing: 1 }}>선택 항목 ({chosen.length}개)</Text>
+                  {KIND_ORDER.filter(k => chosen.some(r => r.kind === k)).map(k => (
+                    <View key={k} style={{ marginTop: 2 }}>
+                      <Text style={{ color: '#FF9C86', fontSize: 11, fontWeight: '800' }}>{KIND_LABEL[k]}</Text>
+                      {chosen.filter(r => r.kind === k).map(r => (
+                        <View key={r.id} style={[s.row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
+                          <Text style={{ color: '#C9C5C1', fontSize: 12, flexShrink: 1 }}>{r.icon} {r.name}{r.city ? ` (${r.city})` : ''}</Text>
+                          <Text style={{ color: '#fff', fontSize: 12 }}>{won(r.cost)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          );
+        })}
         <Pressable onPress={savePdf} style={{ borderWidth: 2, borderColor: '#fff', paddingVertical: 12, alignItems: 'center' }}>
           <Text style={{ color: '#fff', fontWeight: '800' }}>PDF로 저장</Text>
         </Pressable>

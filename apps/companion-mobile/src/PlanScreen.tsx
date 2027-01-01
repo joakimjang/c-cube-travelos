@@ -105,8 +105,8 @@ const CityRow = ({ idx, city, nights, desc }: { idx: number; city: string; night
 // 참고 디자인 07(최종 확인)의 "DAY 1 … DAY N" 형태 — 도시별 박수를 날짜별 행으로 펼친다.
 // plan.ts는 도시당 활동 설명만 주고 "어느 날 무엇"까지는 안 주므로, 도시 체류일 동안
 // 그 도시의 활동 목록을 순서대로 돌려써서 하루에 하나씩 보여주는 근사치다.
-type DayEntry = { day: number; title: string; date: string; count: number; bookings: number };
-function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: string[] }[], chosen: Rec[]): DayEntry[] {
+export type DayEntry = { day: number; title: string; date: string; count: number; bookings: number };
+export function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: string[] }[], chosen: Rec[]): DayEntry[] {
   const rows: DayEntry[] = [];
   const flights = chosen.filter(r => r.kind === 'flight').length;
   let day = 0;
@@ -134,7 +134,7 @@ function buildDayRows(p: Profile, plan: { city: string; nights: number; plan: st
   });
   return rows;
 }
-const koDate = (iso: string) => {
+export const koDate = (iso: string) => {
   const d = parseDate(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일(${d.toLocaleDateString('ko-KR', { weekday: 'short' })})`;
 };
@@ -148,6 +148,19 @@ const DayRow = ({ row, today }: { row: DayEntry; today: string }) => (
     <Text style={s.mute}>›</Text>
   </View>
 );
+
+// 플랜 비교 화면에서 Recommend와 같은 방식으로 선택 항목·일자별 일정을 다시 계산한다 (중복 로직 방지)
+export function resolveTripDetails(trip: Trip) {
+  const p = trip.profile;
+  const itin = ITINERARIES.find(x => x.id === trip.itineraryId);
+  const plan = itin ? nightsByCity(itin, totalNights(p)) : [];
+  const nightsMap = Object.fromEntries(plan.map(x => [x.city, x.nights]));
+  const flights = flightItems(p).map(i => evalItem(i, p, {}));
+  const inPlan = CATALOG.filter(c => c.city && nightsMap[c.city] !== undefined).map(c => evalItem(c, p, nightsMap));
+  const chosen = [...flights, ...inPlan].filter(r => trip.selected.includes(r.id));
+  const dayRows = itin ? buildDayRows(p, plan, chosen) : [];
+  return { itin, plan, chosen, dayRows };
+}
 
 const STYLE_EN: Record<string, string> = {
   관광: 'SIGHTSEEING', '명소 방문': 'LANDMARKS', '맛집 투어': 'FOOD', 순례: 'PILGRIMAGE',
