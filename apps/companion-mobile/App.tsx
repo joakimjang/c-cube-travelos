@@ -555,6 +555,62 @@ function MyPlansScreen({ plans, onBack, onResume, onDelete, onArchive, onUnarchi
 const KIND_LABEL: Record<string, string> = { flight: '항공', transit: '현지 이동', hotel: '호텔', tour: '투어·액티비티', ticket: '입장권' };
 const KIND_ORDER = ['flight', 'transit', 'hotel', 'tour', 'ticket'];
 
+type DetailEntry = { pl: SavedPlan } & ReturnType<typeof resolveTripDetails>;
+
+const tableCell = { borderWidth: 0.5, borderColor: '#999', padding: 8 };
+const TableRow = ({ label, details, render }: {
+  label: string; details: DetailEntry[]; render: (d: DetailEntry) => React.ReactNode;
+}) => (
+  <View style={{ flexDirection: 'row' }}>
+    <View style={[tableCell, { width: 96, backgroundColor: '#EEE' }]}>
+      <Text style={{ fontWeight: '800', fontSize: 11, color: '#111' }}>{label}</Text>
+    </View>
+    {details.map((d, i) => <View key={i} style={[tableCell, { flex: 1 }]}>{render(d)}</View>)}
+  </View>
+);
+
+// PDF(인쇄)로 낼 때만 쓰는 A4 가로형 표 — 플랜마다 한 열, 비교 항목마다 한 행.
+// 화면용 진한 배경 테마 대신 실제로 인쇄해 보기 좋은 흰 배경·검정 텍스트로 만든다.
+function CompareTable({ details }: { details: DetailEntry[] }) {
+  return (
+    <View style={{ backgroundColor: '#fff', padding: 16 }}>
+      <Text style={{ fontSize: 18, fontWeight: '900', color: '#111', marginBottom: 10 }}>플랜 비교 리포트</Text>
+      <TableRow label="" details={details} render={({ pl, itin }) => (
+        <>
+          <Text style={{ fontSize: 14, fontWeight: '900', color: '#111' }}>{pl.label}</Text>
+          {itin && <Text style={{ fontSize: 11, color: '#555' }}>{itin.title}</Text>}
+        </>
+      )} />
+      <TableRow label="목적지" details={details} render={({ pl }) => <Text style={{ fontSize: 11, color: '#222' }}>{pl.trip.destination || '-'}</Text>} />
+      <TableRow label="일정" details={details} render={({ pl }) => (
+        <Text style={{ fontSize: 11, color: '#222' }}>{pl.trip.profile.depDate} → {pl.trip.profile.retDate} ({totalNights(pl.trip.profile)}박)</Text>
+      )} />
+      <TableRow label="인원" details={details} render={({ pl }) => <Text style={{ fontSize: 11, color: '#222' }}>{pl.trip.profile.travelers}명</Text>} />
+      <TableRow label="여행 스타일" details={details} render={({ pl }) => <Text style={{ fontSize: 11, color: '#222' }}>{pl.trip.profile.styles.join(', ') || '-'}</Text>} />
+      <TableRow label="예상 총액" details={details} render={({ pl }) => <Text style={{ fontSize: 12, fontWeight: '800', color: '#C0392B' }}>{won(pl.total)}</Text>} />
+      <TableRow label="DAY BY DAY" details={details} render={({ dayRows }) => (
+        <View style={{ gap: 2 }}>
+          {dayRows.map(row => (
+            <Text key={row.day} style={{ fontSize: 10, color: '#333' }}>DAY {row.day} · {koDate(row.date)} · {row.title}</Text>
+          ))}
+        </View>
+      )} />
+      <TableRow label="선택 항목" details={details} render={({ chosen }) => (
+        <View style={{ gap: 2 }}>
+          {KIND_ORDER.filter(k => chosen.some(r => r.kind === k)).map(k => (
+            <View key={k} style={{ marginTop: 2 }}>
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#A84B2A' }}>{KIND_LABEL[k]}</Text>
+              {chosen.filter(r => r.kind === k).map(r => (
+                <Text key={r.id} style={{ fontSize: 10, color: '#333' }}>{r.icon} {r.name}{r.city ? ` (${r.city})` : ''} — {won(r.cost)}</Text>
+              ))}
+            </View>
+          ))}
+        </View>
+      )} />
+    </View>
+  );
+}
+
 // ---------- 플랜 비교하기 — 저장한 플랜 2~3개를 한 페이지에서 비교하고 PDF로 저장한다 ----------
 // 금액·일정·스타일만으로는 실제 비교가 안 되므로, 일자별(DAY BY DAY) 일정과 선택한 항목 전체를
 // Recommend·Review 화면과 같은 로직(resolveTripDetails)으로 다시 계산해 그대로 담는다.
@@ -566,11 +622,25 @@ function ComparePlansScreen({ plans, onBack }: { plans: SavedPlan[]; onBack: () 
     ['여행 스타일', pl => pl.trip.profile.styles.join(', ') || '-'],
     ['예상 총액', pl => won(pl.total)],
   ];
-  // 웹에서는 브라우저 인쇄 대화상자의 "PDF로 저장"을 그대로 쓴다 — 별도 PDF 라이브러리 없이 Expo Go 호환을 유지한다
+  // PDF는 화면의 세로 카드 나열이 아니라 A4 가로형 표(플랜마다 한 열)로 인쇄한다 —
+  // 인쇄 직전 표 전용 화면으로 바꿔 window.print()를 호출하고, 끝나면 되돌린다.
+  const [printMode, setPrintMode] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const style = document.createElement('style');
+    style.textContent = '@page { size: A4 landscape; margin: 12mm; }';
+    document.head.appendChild(style);
+    return () => { document.head.removeChild(style); };
+  }, []);
   const savePdf = () => {
-    if (Platform.OS === 'web') (globalThis as { print?: () => void }).print?.();
-    else Alert.alert('PDF로 저장', 'PDF 저장은 웹 버전에서 지원돼요. 휴대폰 브라우저로 이 화면을 열어 저장해주세요.');
+    if (Platform.OS !== 'web') { Alert.alert('PDF로 저장', 'PDF 저장은 웹 버전에서 지원돼요. 휴대폰 브라우저로 이 화면을 열어 저장해주세요.'); return; }
+    setPrintMode(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      (globalThis as { print?: () => void }).print?.();
+      setPrintMode(false);
+    }));
   };
+  if (printMode) return <CompareTable details={plans.map(pl => ({ pl, ...resolveTripDetails(pl.trip) }))} />;
   return (
     <View style={{ flex: 1, backgroundColor: C.dark }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
